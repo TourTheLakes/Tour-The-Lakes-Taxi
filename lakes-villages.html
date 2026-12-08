@@ -587,23 +587,23 @@ html, body {
     .booking-panel {
       position: sticky;
       top: 30px;
-      overflow: hidden;
-      border: 1px solid rgba(43,43,43,0.46);
-      border-radius: 12px;
-      background: rgba(255,255,255,0.72);
-      box-shadow: 0 16px 36px rgba(43,43,43,0.08);
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
     }
 
     .booking-panel-header {
-      padding: 22px 24px;
-      border-bottom: 1px solid rgba(43,43,43,0.20);
-      background: rgba(43,43,43,0.50);
-      color: rgba(255,255,255,0.94);
+      padding: 0 0 20px;
+      border-bottom: 1px solid rgba(43,43,43,0.55);
+      background: transparent;
+      color: #2b2b2b;
     }
 
     .booking-panel-eyebrow {
-      margin: 0 0 5px;
-      color: #d9d2c4;
+      margin: 0 0 8px;
+      color: #b86b2a;
       font: 600 11px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
       letter-spacing: 1.5px;
       text-transform: uppercase;
@@ -611,11 +611,11 @@ html, body {
 
     .booking-panel-title {
       margin: 0;
-      font: 600 23px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      font: 600 clamp(23px, 2.1vw, 30px)/1.15 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
     }
 
     .booking-panel-body {
-      padding: 24px;
+      padding: 24px 0 0;
     }
 
     .booking-price-line {
@@ -682,8 +682,8 @@ html, body {
     .qty-button {
       width: 36px;
       height: 36px;
-      border: 1px solid rgba(43,43,43,0.42);
-      border-radius: 50%;
+      border: 1px solid rgba(43,43,43,0.38);
+      border-radius: 0;
       background: transparent;
       color: #2b2b2b;
       cursor: pointer;
@@ -749,9 +749,9 @@ html, body {
       margin: 2px;
       padding: 4px 2px;
       border: 1px solid transparent;
-      border-radius: 8px;
+      border-radius: 0;
       background: transparent;
-      color: rgba(43,43,43,0.32);
+      color: rgba(43,43,43,0.43);
       text-align: center;
       font: 600 13px/1.15 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
     }
@@ -769,7 +769,7 @@ html, body {
     button.calendar-day.is-selected {
       border-color: #b86b2a;
       background: rgba(184,107,42,0.16);
-      box-shadow: inset 0 0 0 1px #b86b2a;
+      box-shadow: inset 0 -2px 0 #b86b2a;
     }
 
     .calendar-day-price {
@@ -782,17 +782,18 @@ html, body {
 
     .booking-status {
       margin: 16px 0 0;
-      padding: 13px 14px;
-      border: 1px solid rgba(184,107,42,0.30);
-      background: rgba(184,107,42,0.07);
+      padding: 12px 0;
+      border: 0;
+      background: transparent;
       color: rgba(43,43,43,0.74);
       font: 500 12px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      border-bottom: 1px solid rgba(43,43,43,0.20);
     }
 
     .booking-selection {
-      margin-top: 18px;
-      padding-top: 18px;
-      border-top: 1px solid rgba(43,43,43,0.20);
+      margin-top: 12px;
+      padding-top: 0;
+      border-top: 0;
     }
 
     .booking-selection-row {
@@ -926,8 +927,8 @@ html, body {
 
       .booking-panel-body,
       .booking-panel-header {
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-left: 0;
+        padding-right: 0;
       }
 
       .calendar-day {
@@ -962,9 +963,9 @@ html, body {
       max-height: min(760px, calc(100vh - 56px));
       overflow: auto;
       border: 1px solid rgba(43,43,43,0.35);
-      border-radius: 13px;
+      border-radius: 0;
       background: #f3ead8;
-      box-shadow: 0 28px 80px rgba(0,0,0,0.35);
+      box-shadow: none;
       color: #2b2b2b;
     }
 
@@ -976,7 +977,7 @@ html, body {
       gap: 12px;
       padding: 0 22px;
       border-bottom: 1px solid rgba(43,43,43,0.22);
-      background: rgba(255,255,255,0.38);
+      background: transparent;
     }
 
     .booking-checkout-title {
@@ -1003,12 +1004,12 @@ html, body {
     .booking-checkout-form {
       padding: 28px;
       border-right: 1px solid rgba(43,43,43,0.22);
-      background: rgba(255,255,255,0.26);
+      background: transparent;
     }
 
     .booking-checkout-summary {
       padding: 28px;
-      background: rgba(255,255,255,0.48);
+      background: transparent;
     }
 
     .booking-checkout-section-title {
@@ -1042,17 +1043,20 @@ html, body {
       width: 100%;
       min-height: 52px;
       border: 1px solid rgba(43,43,43,0.28);
-      border-radius: 6px;
+      border-radius: 0;
       outline: none;
-      background: rgba(255,255,255,0.84);
+      background: rgba(255,255,255,0.24);
       color: #2b2b2b;
       padding: 0 14px;
       font: 500 16px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      border-bottom: 1px solid #b86b2a;
     }
 
     .booking-form-field input:focus {
       border-color: #b86b2a;
-      box-shadow: 0 0 0 2px rgba(184,107,42,0.10);
+      box-shadow: none;
+      outline: 1px solid #b86b2a;
+      outline-offset: 1px;
     }
 
     .booking-pickup-field {
@@ -1072,8 +1076,8 @@ html, body {
       min-height: 54px;
       padding: 11px 12px;
       border: 1px solid rgba(43,43,43,0.24);
-      border-radius: 6px;
-      background: rgba(255,255,255,0.60);
+      border-radius: 0;
+      background: transparent;
       cursor: pointer;
     }
 
@@ -1135,7 +1139,7 @@ html, body {
       aspect-ratio: 16 / 9;
       object-fit: cover;
       border: 1px solid rgba(43,43,43,0.20);
-      border-radius: 8px;
+      border-radius: 0;
       margin-bottom: 18px;
     }
 
@@ -1222,7 +1226,7 @@ html, body {
       min-height: 50px;
       margin-top: 8px;
       border: 1px solid #b86b2a;
-      background: #b86b2a;
+      background: #2b2b2b;
       color: #fff;
       cursor: pointer;
       font-weight: 700;
@@ -1259,6 +1263,27 @@ html, body {
       .booking-form-field.full {
         grid-column: auto;
       }
+    }
+
+  
+    /* Booking controls: flat, page-integrated states at every viewport. */
+    button.calendar-day.is-available:hover,
+    .booking-pickup-option:hover {
+      border-color: #b86b2a;
+    }
+    .booking-pickup-option:has(input:checked) {
+      border-color: #b86b2a;
+      background: rgba(184,107,42,0.08);
+    }
+    .calendar-nav:focus-visible,
+    button.calendar-day:focus-visible,
+    .qty-button:focus-visible,
+    .booking-continue:focus-visible,
+    .booking-request-submit:focus-visible,
+    .booking-checkout-icon:focus-visible,
+    .booking-complete-close:focus-visible {
+      outline: 2px solid #b86b2a;
+      outline-offset: 2px;
     }
 
   
