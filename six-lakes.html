@@ -33,28 +33,14 @@ html, body {
       margin: 0;
       padding: 0;
       min-height: 100%;
-      background-color: transparent;
+      background-color: #f3ead8;
       overflow-x: hidden;
-    }
-
-    html {
-      background-color: #2b2b2b;
     }
 
     body {
       position: relative;
       isolation: isolate;
-      padding-top: 172px;
-    }
-
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      background-color: #f3ead8;
-      background-image: none;
-      pointer-events: none;
+      padding-top: 0;
     }
 
     *, *::before, *::after {
@@ -114,9 +100,14 @@ html, body {
     }
 
     @media screen and (max-width: 1023px) {
+      /* Keep one document scroll area and avoid fixed viewport layers on mobile. */
+      html, body {
+        overflow-x: clip;
+      }
+
       .site-header {
         width: 100%;
-        position: fixed;
+        position: sticky;
         top: 0;
         left: 0;
         right: 0;
@@ -295,10 +286,6 @@ html, body {
     @media screen and (max-width: 600px) {
   .brand-home-link {
     display: none;
-  }
-
-  body {
-    padding-top: 106px;
   }
 
   .site-header {
