@@ -200,19 +200,28 @@ html, body {
 
 }
 
-    .header-inner { position: relative; }
-    .header-back-link {
-      position: absolute;
-      right: 30px;
-      top: 50%;
-      transform: translateY(-50%);
+    .header-inner {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-content: end;
+      align-items: end;
+    }
+    .header-brand { grid-column: 2; grid-row: 1; }
+    .header-return-link {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: center;
+      align-self: end;
       color: rgba(255,255,255,0.92);
       font: 600 12px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
       letter-spacing: 0.8px;
       text-decoration: none;
       padding: 12px 0;
+      margin-bottom: -12px;
+      white-space: nowrap;
     }
-    .header-back-link:hover, .header-back-link:focus-visible { color: #b86b2a; }
+    .header-return-link:hover, .header-return-link:focus-visible { color: #b86b2a; }
 
         img {
       width: 100%;
@@ -306,8 +315,10 @@ html, body {
     height: 104px;
     width: 100%;
     padding: 8px 16px;
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-content: center;
+    align-items: end;
     justify-content: center;
   }
 
@@ -354,10 +365,9 @@ html, body {
     letter-spacing: 0.2px;
   }
 
-  .header-back-link { right: 16px; font-size: 11px; }
+  .header-return-link { font-size: 11px; }
   @media screen and (max-width: 360px) {
     .mobile-header-title { font-size: 20px; }
-    .header-back-link { right: 10px; }
   }
 
       .footer-inner {
@@ -1349,7 +1359,7 @@ html, body {
 
     </div>
 
-    <a href="index.html" class="header-back-link" aria-label="Back to homepage">BACK</a>
+    <a href="index.html" class="header-return-link" aria-label="Return to homepage">RETURN</a>
   </div>
 
 </header>
