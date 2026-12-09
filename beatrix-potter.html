@@ -1141,25 +1141,17 @@ html, body {
 
 
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js";
-  import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-database.js";
-
-  // Beatrix Potter booking UI connected to its permanent Firebase tour ID.
+  import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-database.js";
+  import { db, reservation, heldSeats } from "./booking-session.js";
   (() => {
     const TOUR_ID = "-P3VBD4yGToF2opZvXbw";
     const availability = new Map();
-    const firebaseConfig = {
-      apiKey: "AIzaSyA9EdglxWetAv81qe1GnwlMf7HbPccjXxQ",
-      authDomain: "tourthelakes-1e165.firebaseapp.com",
-      databaseURL: "https://tourthelakes-1e165-default-rtdb.firebaseio.com",
-      projectId: "tourthelakes-1e165",
-      storageBucket: "tourthelakes-1e165.firebasestorage.app",
-      messagingSenderId: "470758171431",
-      appId: "1:470758171431:web:f06dd39b0f15b63b2bff02",
-      measurementId: "G-W6JY1LZXTP"
-    };
-    const app = initializeApp(firebaseConfig, "ttl-beatrix-potter-booking");
-    const db = getDatabase(app);
+    let rawDepartures = {}, serverOffset=0, connected=false, loaded=false, busy=false, lastSignature="", firstLoad=true;
+    const serverNow=()=>Date.now()+serverOffset;
+    const continueBtn=document.getElementById("bookingContinue");
+    const expired=new URLSearchParams(location.search).get("booking") === "expired";
+    let notice=expired?"Your 10-minute booking session expired. Please select your tour date again.":"";
+    if(expired)history.replaceState(null,"",location.pathname);
 
     const title = document.getElementById("calendarTitle");
     const grid = document.getElementById("calendarGrid");
@@ -1189,7 +1181,7 @@ html, body {
       const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
         timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", hourCycle: "h23"
-      }).formatToParts(new Date()).filter(part => part.type !== "literal").map(part => [part.type, part.value]));
+      }).formatToParts(new Date(serverNow())).filter(part => part.type !== "literal").map(part => [part.type, part.value]));
       const ukDay = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
       ukDay.setUTCDate(ukDay.getUTCDate() + (Number(parts.hour) >= 17 ? 2 : 1));
       return ukDay.toISOString().slice(0, 10);
@@ -1197,6 +1189,8 @@ html, body {
     function isPastDate(year, month, day) { return dateKey(year, month, day) < earliestBookableDateKey(); }
 
     function renderSelection() {
+      continueBtn.disabled = true;
+      qtyMinus.disabled=busy||quantity<=1; qtyPlus.disabled=busy;
       qtyValue.textContent = String(quantity);
       if (selectedDateKey && selectedDateKey < earliestBookableDateKey()) {
         selectedDateKey = ""; selectedDeparture = null;
@@ -1211,12 +1205,16 @@ html, body {
       priceEl.textContent = selectedDeparture.price != null ? `From ${money(selectedDeparture.price)}` : "Price on schedule";
       const remaining = Number(selectedDeparture.remaining);
       capacityEl.textContent = Number.isFinite(remaining) ? `${remaining} seat${remaining === 1 ? "" : "s"} remaining` : "Capacity available";
+      quantity=Math.min(quantity,Math.max(1,remaining));
+      qtyValue.textContent=String(quantity);
+      qtyMinus.disabled=busy||quantity<=1; qtyPlus.disabled=busy||quantity>=remaining;
       const unitPrice = Number(selectedDeparture.price);
+      continueBtn.disabled=busy||!connected||!loaded||!Number.isFinite(unitPrice)||unitPrice<0||remaining<quantity||selectedDeparture.sold||!Object.values(selectedDeparture.pickups||{}).some(p=>p?.id&&p.label&&p.time);
       selectedTotalText.textContent = Number.isFinite(unitPrice) ? money(unitPrice * quantity) : "—";
     }
 
     function selectDate(key) {
-      const departure = availability.get(key); if (!departure || key < earliestBookableDateKey() || departure.sold || Number(departure.remaining) <= 0) return;
+      if(busy)return; const departure = availability.get(key); if (!departure || key < earliestBookableDateKey() || departure.sold || Number(departure.remaining) <= 0) return;
       selectedDateKey = key; selectedDeparture = departure; quantity = Math.min(quantity, Math.max(1, Number(departure.remaining) || 1));
       renderCalendar(); renderSelection();
     }
@@ -1253,8 +1251,8 @@ html, body {
 
     prev?.addEventListener("click",()=>{ const candidate=new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()-1,1); if(candidate<currentMonth)return; visibleMonth=candidate; renderCalendar(); });
     next?.addEventListener("click",()=>{ visibleMonth=new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()+1,1); renderCalendar(); });
-    qtyMinus?.addEventListener("click",()=>{ quantity=Math.max(1,quantity-1); renderSelection(); });
-    qtyPlus?.addEventListener("click",()=>{ const max=selectedDeparture&&Number.isFinite(Number(selectedDeparture.remaining))?Math.max(1,Number(selectedDeparture.remaining)):12; quantity=Math.min(max,quantity+1); renderSelection(); });
+    qtyMinus?.addEventListener("click",()=>{ if(busy)return; quantity=Math.max(1,quantity-1); renderSelection(); });
+    qtyPlus?.addEventListener("click",()=>{ if(busy)return; const max=selectedDeparture&&Number.isFinite(Number(selectedDeparture.remaining))?Math.max(1,Number(selectedDeparture.remaining)):12; quantity=Math.min(max,quantity+1); renderSelection(); });
 
     function setAvailability(departures) {
       availability.clear();
@@ -1262,48 +1260,40 @@ html, body {
         if(!departure||!departure.date)return;
         if(String(departure.date) < earliestBookableDateKey())return;
         const capacity=Math.max(0,Number(departure.capacity)||0); const booked=Math.max(0,Number(departure.booked)||0);
-        availability.set(String(departure.date),{...departure,remaining:Math.max(0,capacity-booked)});
+        availability.set(String(departure.date),{...departure,remaining:Math.max(0,capacity-booked-heldSeats(departure.holds,serverNow()))});
       });
       if(selectedDateKey&&(!availability.has(selectedDateKey)||selectedDateKey<earliestBookableDateKey()||availability.get(selectedDateKey).sold||Number(availability.get(selectedDateKey).remaining)<=0)){selectedDateKey="";selectedDeparture=null;}
       if (selectedDateKey) selectedDeparture = availability.get(selectedDateKey) || null;
       const firstAvailableKey=[...availability.entries()].filter(([k,d])=>k>=earliestBookableDateKey()&&!d.sold&&Number(d.remaining)>0).map(([k])=>k).sort()[0];
-      if(firstAvailableKey){const firstDate=new Date(`${firstAvailableKey}T12:00:00`); const firstMonth=new Date(firstDate.getFullYear(),firstDate.getMonth(),1); visibleMonth=firstMonth<currentMonth?new Date(currentMonth):firstMonth; statusEl.textContent="Choose an available date to continue.";}
-      else {visibleMonth=new Date(currentMonth); selectedDateKey="";selectedDeparture=null; statusEl.textContent="No departures are currently available.";}
+      if(firstAvailableKey){const firstDate=new Date(`${firstAvailableKey}T12:00:00`); const firstMonth=new Date(firstDate.getFullYear(),firstDate.getMonth(),1); if(firstLoad)visibleMonth=firstMonth<currentMonth?new Date(currentMonth):firstMonth; statusEl.textContent=notice||"Choose an available date to continue.";}
+      else {if(firstLoad)visibleMonth=new Date(currentMonth); selectedDateKey="";selectedDeparture=null; statusEl.textContent=notice||"No departures are currently available.";}
+      firstLoad=false;
       renderCalendar(); renderSelection();
     }
 
-    function connectFirebaseTour() {
-      statusEl.textContent = "Loading live availability…";
-
-      // Read directly from the exact departure tree written by Admin:
-      // tours/{tourId}/departures/{YYYY-MM-DD}
-      onValue(ref(db, `tours/${TOUR_ID}/departures`), (departuresSnap) => {
-        const data = departuresSnap.val() || {};
-        const departures = [];
-
-        for (const [dateKeyValue, dep] of Object.entries(data)) {
-          const capacity = Math.max(0, Number(dep?.capacity) || 0);
-          const booked = Math.max(0, Number(dep?.booked) || 0);
-          
-          departures.push({
-            date: dateKeyValue,
-            time: String(dep?.time || ""),
-            price: Number(dep?.price),
-            capacity,
-            booked,
-            sold: dep?.sold === true,
-            pickups: dep?.pickups && typeof dep.pickups === "object" ? dep.pickups : {},
-            remaining: Math.max(0, capacity - booked)
-          });
-        }
-
-        setAvailability(departures);
-      }, (err) => {
-        console.error(err);
-        statusEl.textContent = "Live availability could not be loaded.";
-        setAvailability([]);
-      });
+    function refreshAvailability(force=false){
+      const rows=Object.entries(rawDepartures).map(([date,d])=>({...d,date,price:d?.price==null?NaN:Number(d.price),sold:d?.sold===true}));
+      const signature=JSON.stringify(rows.map(d=>[d.date,d.price,d.time,d.capacity,d.booked,d.sold,d.pickups,heldSeats(d.holds,serverNow())]))+earliestBookableDateKey();
+      if(force||signature!==lastSignature){lastSignature=signature;setAvailability(rows);if(!connected&&loaded)statusEl.textContent="Connection lost. Reconnecting…";}
     }
+    function connectFirebaseTour(){
+      statusEl.textContent="Loading live availability…";
+      onValue(ref(db,".info/serverTimeOffset"),snap=>{serverOffset=Number(snap.val())||0;if(loaded)refreshAvailability();});
+      onValue(ref(db,".info/connected"),snap=>{connected=snap.val()===true;renderSelection();if(!connected&&loaded)statusEl.textContent="Connection lost. Reconnecting…";else if(connected&&loaded)refreshAvailability(true);});
+      onValue(ref(db,`tours/${TOUR_ID}/departures`),snap=>{loaded=true;rawDepartures=snap.val()||{};refreshAvailability(true);},err=>{loaded=false;rawDepartures={};refreshAvailability(true);statusEl.textContent="Live availability could not be loaded.";console.error(err);});
+      setInterval(()=>{if(loaded&&connected)refreshAvailability();},1000);
+    }
+    continueBtn.addEventListener("click",async()=>{
+      if(continueBtn.disabled||busy)return;
+      const date=selectedDateKey, count=quantity, expectedPrice=Math.round(selectedDeparture.price*100), sessionId=crypto.randomUUID();
+      busy=true;notice="";renderSelection();continueBtn.textContent="Reserving seats…";
+      try{
+        await reservation({action:"create",tourId:TOUR_ID,date,sessionId,quantity:count,expectedPrice});
+        location.assign("booking.html?"+new URLSearchParams({tourId:TOUR_ID,date,sessionId}));
+      }catch(err){notice=err.message||"Unable to reserve seats. Please try again.";statusEl.textContent=notice;busy=false;continueBtn.textContent="Continue to booking";renderSelection();}
+    });
+    window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+    if(expired)window.addEventListener("DOMContentLoaded",()=>document.querySelector('[data-tour-mobile-view="book"]')?.click());
 
     window.TTLSixLakesBooking = {
       tourId: TOUR_ID,
