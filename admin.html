@@ -579,9 +579,16 @@
           <div class="admin-content">
             <div class="eyebrow">Customer records</div>
             <h1 class="admin-section-title">Bookings</h1>
-            <p class="admin-lead">Website bookings appear here automatically. Mark payments when received or cancel a booking to return its seats to the live departure.</p>
+            <p class="admin-lead">Website bookings appear here automatically. Manual payment controls apply to non-SumUp bookings only.</p>
             <div id="bookingsMsg" class="admin-msg">Loading…</div>
             <div id="bookingsList" class="admin-list" style="margin-top:16px;"></div>
+            <div style="margin-top:40px;padding-top:24px;border-top:1px solid var(--line);">
+              <div class="eyebrow">Temporary test records</div>
+              <h2 class="admin-section-title">Sandbox bookings</h2>
+              <p class="admin-lead">Simulated SumUp payments only. These records are read-only and separate from genuine bookings.</p>
+              <div id="sandboxBookingsMsg" class="admin-msg">Loading sandbox bookings…</div>
+              <div id="sandboxBookingsList" class="admin-list" style="margin-top:16px;"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -940,9 +947,10 @@
     });
 
 
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
     function bootPrivateHireRequests(user) {
       const list=document.getElementById('phAdminList'),message=document.getElementById('phAdminMsg');
-      const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       onValue(ref(db,'privateHireRequests'),snapshot=>{
         const data=snapshot.val()||{};const entries=Object.entries(data).sort((a,b)=>(Number(b[1]?.createdAt)||0)-(Number(a[1]?.createdAt)||0));
         list.replaceChildren();message.textContent=entries.length?`${entries.length} private hire request(s)`:'No private hire requests yet.';
@@ -1015,9 +1023,19 @@
         }
       }
 
-      function renderBookings(root) {
-        if (!bookingsListEl) return;
-        bookingsListEl.innerHTML = "";
+      const sandboxMsgEl = document.getElementById("sandboxBookingsMsg");
+      const sandboxListEl = document.getElementById("sandboxBookingsList");
+      function setSandboxMsg(text, tone) {
+        if (!sandboxMsgEl) return;
+        sandboxMsgEl.classList.toggle("bad", tone === "bad");
+        sandboxMsgEl.textContent = String(text || "");
+      }
+
+      function renderBookings(root, sandbox = false) {
+        const list = sandbox ? sandboxListEl : bookingsListEl;
+        const message = sandbox ? setSandboxMsg : setBookingMsg;
+        if (!list) return;
+        list.innerHTML = "";
         const rows = [];
         if (root && typeof root === "object") {
           for (const [tourId, tourBookings] of Object.entries(root)) {
@@ -1026,12 +1044,14 @@
           }
         }
         rows.sort((a,b) => String(a.booking.dateKey||"").localeCompare(String(b.booking.dateKey||"")) || String(a.booking.time||"").localeCompare(String(b.booking.time||"")) || Number(b.booking.createdAtMs||0)-Number(a.booking.createdAtMs||0));
-        setBookingMsg(rows.length ? `${rows.length} booking${rows.length === 1 ? "" : "s"}` : "No bookings yet.");
+        message(rows.length ? `${rows.length} ${sandbox ? "sandbox " : ""}booking${rows.length === 1 ? "" : "s"}` : `No ${sandbox ? "sandbox " : ""}bookings yet.`);
 
         for (const item of rows) {
           const b = item.booking;
           const cancelled = String(b.bookingStatus || b.status || "active").toLowerCase() === "cancelled";
           const paid = String(b.paymentStatus || "outstanding").toLowerCase() === "paid";
+          const sumup = String(b.paymentProvider || "").toLowerCase() === "sumup";
+          const readOnly = sandbox || b.sandbox === true || sumup;
           const row = document.createElement("div");
           row.style.borderBottom = "1px solid var(--line)";
           row.style.padding = "20px 0";
@@ -1049,13 +1069,23 @@
           const pickupText = b.pickupLabel ? ` • Pickup: ${String(b.pickupLabel)}${b.pickupTime ? " at " + String(b.pickupTime) : ""}` : "";
           info.innerHTML = `<div style="color:rgba(255,255,255,.92);font-size:18px;font-weight:650;">${esc(name)}</div><div class="admin-msg" style="margin-top:6px;">${esc(String(b.tourTitle || item.tourId))} • ${esc(niceDate(b.dateKey))} • ${esc(String(b.time || ""))}${esc(pickupText)}</div><div class="admin-msg" style="margin-top:4px;">${Number(b.qty)||0} passenger${Number(b.qty)===1?"":"s"} • ${money(b.price)} each • ${money(b.total)} total • ${paid ? "PAID" : "OUTSTANDING"}${cancelled ? " • CANCELLED" : ""}</div><div class="admin-msg" style="margin-top:4px;">${esc(refText)} • ${esc(String(b.email || ""))} • ${esc(String(b.phone || ""))}</div>`;
 
+          if (sumup || sandbox) {
+            const paymentInfo = document.createElement("div");
+            paymentInfo.className = "admin-msg";
+            paymentInfo.style.cssText = "margin-top:4px;overflow-wrap:anywhere";
+            paymentInfo.textContent = `${sandbox || b.sandbox === true ? "SANDBOX • " : ""}SumUp • Transaction: ${String(b.transactionCode || "—")}`;
+            info.append(paymentInfo);
+          }
+          info.style.overflowWrap = "anywhere";
+
           const actions = document.createElement("div");
           actions.style.display = "flex";
           actions.style.flexWrap = "wrap";
           actions.style.gap = "8px";
           actions.style.justifyContent = "flex-end";
 
-          if (!cancelled) {
+          // Do not let the legacy manual controls alter provider-confirmed or sandbox records.
+          if (!cancelled && !readOnly) {
             const pay = document.createElement("button");
             pay.type = "button"; pay.className = paid ? "admin-btn quiet" : "admin-btn primary"; pay.textContent = paid ? "Mark outstanding" : "Mark paid";
             pay.addEventListener("click", async () => {
@@ -1078,15 +1108,21 @@
               catch (err) { setBookingMsg(`Cancellation failed: ${err?.message || err}`, "bad"); cancel.disabled = false; }
             });
             actions.append(pay, cancel);
+          } else if (!cancelled && readOnly) {
+            const note = document.createElement("span");
+            note.className = "admin-msg";
+            note.textContent = sandbox || b.sandbox === true ? "Test record — read only" : "SumUp verified — read only";
+            actions.append(note);
           }
 
           top.append(info, actions);
           row.appendChild(top);
-          bookingsListEl.appendChild(row);
+          list.appendChild(row);
         }
       }
 
       onValue(ref(db, "bookings"), (snap) => renderBookings(snap.val()), (err) => setBookingMsg(`Error loading bookings: ${err?.message || err}`, "bad"));
+      onValue(ref(db, "sandboxBookings"), (snap) => renderBookings(snap.val(), true), (err) => setSandboxMsg(`Error loading sandbox bookings: ${err?.message || err}`, "bad"));
     }
 
     function bootToursAndSchedule(user) {
