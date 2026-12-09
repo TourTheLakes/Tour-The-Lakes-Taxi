@@ -1047,7 +1047,7 @@
           const name = String(b.name || `${b.firstName || ""} ${b.lastName || ""}`).trim() || "Customer";
           const refText = String(b.reference || item.bookingId);
           const pickupText = b.pickupLabel ? ` • Pickup: ${String(b.pickupLabel)}${b.pickupTime ? " at " + String(b.pickupTime) : ""}` : "";
-          info.innerHTML = `<div style="color:rgba(255,255,255,.92);font-size:18px;font-weight:650;">${name}</div><div class="admin-msg" style="margin-top:6px;">${String(b.tourTitle || item.tourId)} • ${niceDate(b.dateKey)} • ${String(b.time || "")}${pickupText}</div><div class="admin-msg" style="margin-top:4px;">${Number(b.qty)||0} passenger${Number(b.qty)===1?"":"s"} • ${money(b.price)} each • ${money(b.total)} total • ${paid ? "PAID" : "OUTSTANDING"}${cancelled ? " • CANCELLED" : ""}</div><div class="admin-msg" style="margin-top:4px;">${refText} • ${String(b.email || "")} • ${String(b.phone || "")}</div>`;
+          info.innerHTML = `<div style="color:rgba(255,255,255,.92);font-size:18px;font-weight:650;">${esc(name)}</div><div class="admin-msg" style="margin-top:6px;">${esc(String(b.tourTitle || item.tourId))} • ${esc(niceDate(b.dateKey))} • ${esc(String(b.time || ""))}${esc(pickupText)}</div><div class="admin-msg" style="margin-top:4px;">${Number(b.qty)||0} passenger${Number(b.qty)===1?"":"s"} • ${money(b.price)} each • ${money(b.total)} total • ${paid ? "PAID" : "OUTSTANDING"}${cancelled ? " • CANCELLED" : ""}</div><div class="admin-msg" style="margin-top:4px;">${esc(refText)} • ${esc(String(b.email || ""))} • ${esc(String(b.phone || ""))}</div>`;
 
           const actions = document.createElement("div");
           actions.style.display = "flex";
@@ -1141,7 +1141,7 @@
       let reservationClockOffset = 0;
       onValue(ref(db, ".info/serverTimeOffset"), snap => { reservationClockOffset = Number(snap.val()) || 0; });
       function hasActiveReservations(dep) {
-        return Object.values(dep?.holds || {}).some(h => Number(h?.expiresAt) > Date.now()+reservationClockOffset && Number(h?.quantity)>0);
+        return Object.values(dep?.holds || {}).some(h => (h?.paymentPending === true || Number(h?.expiresAt) > Date.now()+reservationClockOffset) && Number(h?.quantity)>0);
       }
       const now = new Date();
       let calendarYear = now.getFullYear();
