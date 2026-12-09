@@ -1138,6 +1138,11 @@
 
       let departuresUnsubscribe = null;
       let currentDepartures = {};
+      let reservationClockOffset = 0;
+      onValue(ref(db, ".info/serverTimeOffset"), snap => { reservationClockOffset = Number(snap.val()) || 0; });
+      function hasActiveReservations(dep) {
+        return Object.values(dep?.holds || {}).some(h => Number(h?.expiresAt) > Date.now()+reservationClockOffset && Number(h?.quantity)>0);
+      }
       const now = new Date();
       let calendarYear = now.getFullYear();
       let calendarMonth = now.getMonth();
@@ -1502,7 +1507,7 @@
                 const depRef = ref(db, `tours/${tourId}/departures/${key}`);
                 const result = await runTransaction(depRef, current => {
                   const booked = Math.max(0, Number(current?.booked) || 0);
-                  if (booked > capacity) return;
+                  if (booked > capacity || hasActiveReservations(current)) return;
                   return {
                     ...(current && typeof current === "object" ? current : {}),
                     date: key, time, price, capacity, pickups, booked, sold,
@@ -1510,7 +1515,7 @@
                     updatedAt: Date.now(), updatedBy: adminEmail
                   };
                 }, { applyLocally: false });
-                if (!result.committed) throw new Error("Existing bookings exceed the chosen capacity");
+                if (!result.committed) throw new Error("Active checkout or existing bookings prevent this change");
                 saved++;
                 multiDates.delete(key);
               } catch (err) { failures.push(`${key}: ${err?.message || err}`); }
@@ -1527,31 +1532,14 @@
         try {
           const depRef = ref(db, `tours/${tourId}/departures/${date}`);
           const existing = await get(depRef);
-          const booked = Math.max(0, Number(existing.val()?.booked) || 0);
-
-          if (booked > capacity) {
-            setMsg(scheduleMsgEl, `Capacity cannot be lower than ${booked} existing booking(s).`, "bad");
-            return;
-          }
-
-          await set(depRef, {
-            date,
-            time,
-            price,
-            capacity,
-            pickups,
-            booked,
-            sold,
-            createdAt: existing.val()?.createdAt || Date.now(),
-            updatedAt: serverTimestamp(),
-            updatedBy: adminEmail
-          });
-
-          setMsg(
-            scheduleMsgEl,
-            `${existing.exists() ? "Departure updated" : "Departure added"}: ${date} at ${time}`,
-            "ok"
-          );
+          const result = await runTransaction(depRef, current => {
+            const booked = Math.max(0, Number(current?.booked) || 0);
+            if (booked > capacity || hasActiveReservations(current)) return;
+            return { ...(current || {}), date, time, price, capacity, pickups, booked, sold,
+              createdAt: current?.createdAt || Date.now(), updatedAt: serverTimestamp(), updatedBy: adminEmail };
+          }, {applyLocally:false});
+          if (!result.committed) throw new Error("Active checkout or existing bookings prevent this change. Try again after the reservation expires.");
+          setMsg(scheduleMsgEl, `${existing.exists() ? "Departure updated" : "Departure added"}: ${date} at ${time}`, "ok");
 
           saveDepartureBtn.textContent = "Update departure";
           removeDepartureBtn.classList.add("is-visible");
@@ -1568,7 +1556,13 @@
         if (!confirm(`Remove ${date} departure?`)) return;
 
         try {
-          await remove(ref(db, `tours/${tourId}/departures/${date}`));
+          const departureRef = ref(db, `tours/${tourId}/departures/${date}`);
+          await get(departureRef);
+          const result = await runTransaction(departureRef, current => {
+            if (hasActiveReservations(current)) return;
+            return null;
+          }, {applyLocally:false});
+          if (!result.committed) throw new Error("Active checkout prevents deletion. Try again after the reservation expires.");
           clearDepartureForm(false);
           scheduleDateEl.value = date;
           setMsg(scheduleMsgEl, `Departure removed: ${date}`, "ok");
