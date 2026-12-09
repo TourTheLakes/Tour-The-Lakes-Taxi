@@ -22,10 +22,12 @@ function bookingService(){
     const auth=getAuth(app);
     await new Promise((resolve,reject)=>{const off=onAuthStateChanged(auth,()=>{off();resolve();},reject);});
     if(!auth.currentUser)await signInAnonymously(auth);
-    return httpsCallable(getFunctions(app,"europe-west2"),"ttlReservation");
+    const functions=getFunctions(app,"europe-west2");
+    return {reservation:httpsCallable(functions,"ttlReservation"),payment:httpsCallable(functions,"ttlPayment",{timeout:100000})};
   })().catch(e=>{bookingPromise=null;throw e;});
   return bookingPromise;
 }
-export async function reservation(data){const call=await bookingService();return (await call(data)).data;}
-export function heldSeats(holds,now,exclude){return Object.entries(holds||{}).reduce((sum,[key,h])=>sum+(key!==exclude&&Number.isInteger(h?.quantity)&&h.quantity>0&&Number(h.expiresAt)>now?h.quantity:0),0);}
+export async function reservation(data){const service=await bookingService();return (await service.reservation(data)).data;}
+export async function payment(data){const service=await bookingService();return (await service.payment(data)).data;}
+export function heldSeats(holds,now,exclude){return Object.entries(holds||{}).reduce((sum,[key,h])=>sum+(key!==exclude&&Number.isInteger(h?.quantity)&&h.quantity>0&&(h.paymentPending===true||Number(h.expiresAt)>now)?h.quantity:0),0);}
 export const tours={"-P3ApAXZ9b6eS_ru-CSS":{name:"Six Lakes Splendour",page:"six-lakes.html",image:"images/DSC_0005.jpg",duration:"4 hours"},"-P3ArHAFv5y0stLzjk68":{name:"Central Lakes Villages",page:"lakes-villages.html",image:"images/DSC_0023.jpg",duration:"8 hours"},"-P3VBD4yGToF2opZvXbw":{name:"Beatrix Potter",page:"beatrix-potter.html",image:"images/Hill Top.jpeg",duration:"5 hours"}};
