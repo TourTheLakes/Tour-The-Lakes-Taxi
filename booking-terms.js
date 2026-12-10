@@ -3,7 +3,7 @@ export const TERMS_VERSION='1.0';
 export function createTermsGate({onAccept,onDecline,canAccept,onError}){
  const $=id=>document.getElementById(id);
  const panel=$('termsPanel'), scroll=$('termsScroll'), body=$('termsBody'), confirm=$('termsConfirm'), reading=$('termsReading');
- let loaded=false,reached=false,accepted=false,declining=false,loading=false,aborting=false;
+ let termsHash=null,loaded=false,reached=false,accepted=false,declining=false,loading=false,aborting=false;
  function setText(id,text){const el=$(id);if(el.textContent!==text)el.textContent=text;}
  function update(){
   if(panel.hidden)return;
@@ -24,7 +24,9 @@ export function createTermsGate({onAccept,onDecline,canAccept,onError}){
   try{
    const response=await fetch(new URL('./terms-and-conditions.html?v='+TERMS_VERSION,import.meta.url),{cache:'no-store',credentials:'same-origin'});
    if(!response.ok)throw new Error('Terms unavailable');
-   const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+   const bytes=await response.arrayBuffer();
+   termsHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+   const doc=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'text/html');
    const article=doc.getElementById('bookingTermsDocument');
    if(!article||article.dataset.version!==TERMS_VERSION||!article.querySelector('h2')||!article.querySelector('[data-terms-end]')||!article.textContent.trim())throw new Error('Terms version or document invalid');
    // This template is text only. Copy permitted text elements, never executable markup.
@@ -37,7 +39,7 @@ export function createTermsGate({onAccept,onDecline,canAccept,onError}){
  function open(){if(accepted||!panel.hidden)return;declining=false;reading.hidden=false;confirm.hidden=true;$('termsError').textContent='';panel.hidden=false;scroll.focus({preventScroll:true});update();if(!loaded)void load();else requestAnimationFrame(checkEnd);}
  function askDecline(){if(aborting||panel.hidden)return;declining=true;reading.hidden=true;confirm.hidden=false;$('termsError').textContent='';update();$('termsConfirmAccept').focus();}
  function returnToReading(){declining=false;confirm.hidden=true;reading.hidden=false;$('termsError').textContent='';update();scroll.focus();requestAnimationFrame(checkEnd);}
- function accept(){if(panel.hidden||!loaded||!reached||!canAccept()||aborting)return;accepted=true;close();onAccept(TERMS_VERSION);}
+ function accept(){if(panel.hidden||!loaded||!reached||!canAccept()||aborting)return;accepted=true;close();onAccept(TERMS_VERSION,termsHash);}
  async function decline(){if(panel.hidden||aborting)return;aborting=true;$('termsError').textContent='';update();try{await onDecline();}catch(e){if(!panel.hidden){$('termsError').textContent=e.message||'Unable to release your reservation. Please try again.';onError?.(e);}}finally{aborting=false;update();}}
  scroll.addEventListener('scroll',checkEnd,{passive:true});
  window.addEventListener('resize',checkEnd);
