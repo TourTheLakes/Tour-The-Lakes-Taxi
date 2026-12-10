@@ -1,6 +1,6 @@
 // Separate terms gate. The reservation owner remains booking-page.js.
 export const TERMS_VERSION='1.0';
-export function createTermsGate({onAccept,onDecline,canAccept,onError}){
+export function createTermsGate({onAccept,onAccepted,onDecline,canAccept,onError}){
  const $=id=>document.getElementById(id);
  const panel=$('termsPanel'), scroll=$('termsScroll'), body=$('termsBody'), confirm=$('termsConfirm'), reading=$('termsReading');
  let termsHash=null,loaded=false,reached=false,accepted=false,declining=false,loading=false,aborting=false;
@@ -14,7 +14,7 @@ export function createTermsGate({onAccept,onDecline,canAccept,onError}){
   $('termsConfirmDecline').disabled=aborting;
   $('termsRetry').disabled=loading||aborting;
   setText('termsConfirmAccept',loaded&&reached?'Accept Terms & Conditions':'Return to terms');
-  if(loaded&&!declining&&!aborting)setText('termsInstruction',reached?(canAccept()?'You have reached the end. You may now accept.':'Waiting for your reservation to be verified.'):'Scroll to the end of the document to enable acceptance.');
+  if(loaded&&!declining&&!aborting)setText('termsInstruction',reached?(canAccept()?'If you understand and agree to these Terms & Conditions, please accept to continue.':'Waiting for your reservation to be verified.'):'Please read these Terms & Conditions in full before accepting and continuing.');
  }
  function checkEnd(){if(loaded&&!panel.hidden&&!declining&&scroll.clientHeight>0&&scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight-2){reached=true;update();}}
  function close(){panel.hidden=true;}
@@ -39,7 +39,14 @@ export function createTermsGate({onAccept,onDecline,canAccept,onError}){
  function open(){if(accepted||!panel.hidden)return;declining=false;reading.hidden=false;confirm.hidden=true;$('termsError').textContent='';panel.hidden=false;scroll.focus({preventScroll:true});update();if(!loaded)void load();else requestAnimationFrame(checkEnd);}
  function askDecline(){if(aborting||panel.hidden)return;declining=true;reading.hidden=true;confirm.hidden=false;$('termsError').textContent='';update();$('termsConfirmAccept').focus();}
  function returnToReading(){declining=false;confirm.hidden=true;reading.hidden=false;$('termsError').textContent='';update();scroll.focus();requestAnimationFrame(checkEnd);}
- function accept(){if(panel.hidden||!loaded||!reached||!canAccept()||aborting)return;accepted=true;close();onAccept(TERMS_VERSION,termsHash);}
+ async function accept(){
+  if(panel.hidden||!loaded||!reached||!canAccept()||aborting)return;
+  aborting=true;$('termsError').textContent='';update();
+  try{await onAccept(TERMS_VERSION,termsHash);accepted=true;close();onAccepted?.();}
+  catch(e){if(!panel.hidden){$('termsError').textContent=e.message||'Unable to confirm acceptance. Please try again.';onError?.(e);}}
+  finally{aborting=false;update();}
+ }
+ function restoreAccepted(){accepted=true;close();onAccepted?.();}
  async function decline(){if(panel.hidden||aborting)return;aborting=true;$('termsError').textContent='';update();try{await onDecline();}catch(e){if(!panel.hidden){$('termsError').textContent=e.message||'Unable to release your reservation. Please try again.';onError?.(e);}}finally{aborting=false;update();}}
  scroll.addEventListener('scroll',checkEnd,{passive:true});
  window.addEventListener('resize',checkEnd);
@@ -48,5 +55,5 @@ export function createTermsGate({onAccept,onDecline,canAccept,onError}){
  $('termsConfirmAccept').addEventListener('click',()=>{if(loaded&&reached&&canAccept())accept();else returnToReading();});
  $('termsConfirmDecline').addEventListener('click',()=>void decline());
  $('termsRetry').addEventListener('click',()=>void load());
- return {open,close,update,accepted:()=>accepted};
+ return {open,close,update,restoreAccepted,accepted:()=>accepted};
 }
