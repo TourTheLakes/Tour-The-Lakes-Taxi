@@ -1,6 +1,6 @@
 import {ref,onValue} from "https://www.gstatic.com/firebasejs/10.12.4/firebase-database.js";
 import {db,reservation,payment,heldSeats,tours} from './booking-session.js?v=2';
-import {createTermsGate} from './booking-terms.js?v=1';
+import {createTermsGate} from './booking-terms.js?v=2';
 const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
 const tourId=params.get('tourId'),date=params.get('date'),sessionId=params.get('sessionId'),tour=Object.hasOwn(tours,tourId)?tours[tourId]:null;
 const base={tourId,date,sessionId};
