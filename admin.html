@@ -579,7 +579,32 @@
           <div class="admin-content">
             <div class="eyebrow">Customer records</div>
             <h1 class="admin-section-title">Bookings</h1>
-            <p class="admin-lead">Website bookings appear here automatically. Manual payment controls apply to non-SumUp bookings only.</p>
+            <p class="admin-lead">Website bookings appear automatically. Enter accepted Viator bookings below. Viator payments and cancellations are managed externally.</p>
+            <details id="viatorEntry" style="border:1px solid var(--line);padding:20px;margin:24px 0;">
+              <summary style="cursor:pointer;font-weight:700;color:var(--orange);">Add Viator booking</summary>
+              <form id="viatorForm" class="admin-stack" style="margin-top:20px;">
+                <div id="viatorReview" class="admin-msg" hidden></div>
+                <div class="field-group"><label class="field-label" for="vTour">Tour</label><select id="vTour" class="admin-field" required></select></div>
+                <div class="field-group"><label class="field-label" for="vDate">Departure</label><select id="vDate" class="admin-field" required></select></div>
+                <div id="vAvailability" class="admin-msg" aria-live="polite"></div>
+                <div class="field-group"><label class="field-label" for="vQty">Passengers</label><input id="vQty" class="admin-field" type="number" min="1" max="7" step="1" value="1" required></div>
+                <div class="field-group"><label class="field-label" for="vPickup">Pickup location and time</label><select id="vPickup" class="admin-field" required></select></div>
+                <div class="field-group"><label class="field-label" for="vRef">Viator booking reference</label><input id="vRef" class="admin-field" maxlength="120" required autocomplete="off"></div>
+                <div class="field-group"><label class="field-label" for="vSupplier">Supplier confirmation number (optional)</label><input id="vSupplier" class="admin-field" maxlength="120"></div>
+                <div class="field-group"><label class="field-label" for="vChannel">Booking channel</label><select id="vChannel" class="admin-field"><option value="Viator">Viator</option><option value="Tripadvisor">Tripadvisor</option></select></div>
+                <div class="field-group"><label class="field-label" for="vFirst">First name</label><input id="vFirst" class="admin-field" maxlength="80" required></div>
+                <div class="field-group"><label class="field-label" for="vLast">Last name</label><input id="vLast" class="admin-field" maxlength="80" required></div>
+                <div class="field-group"><label class="field-label" for="vAdditional">Additional passenger names (optional)</label><textarea id="vAdditional" class="admin-field" maxlength="600" rows="2"></textarea></div>
+                <div class="field-group"><label class="field-label" for="vEmail">Email (optional)</label><input id="vEmail" class="admin-field" type="email" maxlength="254"></div>
+                <div class="field-group"><label class="field-label" for="vPhone">Telephone (optional)</label><input id="vPhone" class="admin-field" type="tel" maxlength="40"></div>
+                <div class="field-group"><label class="field-label" for="vTotal">Net amount payable by Viator (£, optional)</label><input id="vTotal" class="admin-field" type="number" min="0" max="1000000" step="0.01"></div>
+                <div class="field-group"><label class="field-label" for="vNotes">Internal notes (optional)</label><textarea id="vNotes" class="admin-field" maxlength="1000" rows="3"></textarea></div>
+                <label class="field-label" style="display:flex;align-items:start;gap:10px;"><input id="vAccepted" type="checkbox" required><span>I have accepted this booking in Viator and confirmed the current departure and pickup times.</span></label>
+                <div class="admin-actions"><button id="vSave" class="admin-btn primary" type="submit">Add Viator booking</button><button id="vReset" class="admin-btn quiet" type="button">Clear form</button></div>
+                <div id="vMessage" class="admin-msg" role="status"></div>
+                <p class="admin-msg">No SumUp payment or automatic customer email will be generated. Website reservations take priority.</p>
+              </form>
+            </details>
             <div id="bookingsMsg" class="admin-msg">Loading…</div>
             <div id="bookingsList" class="admin-list" style="margin-top:16px;"></div>
             <div style="margin-top:40px;padding-top:24px;border-top:1px solid var(--line);">
@@ -822,6 +847,8 @@
       browserLocalPersistence,
     } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-auth.js";
 
+    import {getFunctions, httpsCallable} from "https://www.gstatic.com/firebasejs/10.12.4/firebase-functions.js";
+
     const firebaseConfig = {
       apiKey: "AIzaSyA9EdglxWetAv81qe1GnwlMf7HbPccjXxQ",
       authDomain: "tourthelakes-1e165.firebaseapp.com",
@@ -841,6 +868,7 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
     const auth = getAuth(app);
+    const adminBookingCall = httpsCallable(getFunctions(app, "europe-west2"), "ttlAdminBooking");
 
     // Persistent login. No inactivity/session timeout is imposed by this page.
     try {
@@ -978,6 +1006,7 @@
       }
 
       function money(value) {
+        if (value == null || value === "") return "—";
         const n = Number(value);
         return Number.isFinite(n) ? `£${n.toFixed(2)}` : "—";
       }
@@ -987,41 +1016,68 @@
         return Number.isNaN(d.getTime()) ? String(key || "") : d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short", year:"numeric" });
       }
 
-      async function cancelBooking(tourId, bookingId, booking) {
-        const qty = Math.max(0, Number(booking?.qty) || 0);
-        const dateKey = String(booking?.dateKey || "");
-        if (!tourId || !bookingId || !dateKey || !qty) throw new Error("Booking is missing its tour, date or passenger quantity.");
-
-        const bookingRef = ref(db, `bookings/${tourId}/${bookingId}`);
-        const departureRef = ref(db, `tours/${tourId}/departures/${dateKey}`);
-        const latest = await get(bookingRef);
-        if (!latest.exists()) return;
-        if (String(latest.val()?.bookingStatus || "active") === "cancelled") return;
-
-        const depTx = await runTransaction(departureRef, (dep) => {
-          if (!dep || typeof dep !== "object") return;
-          const booked = Math.max(0, Number(dep.booked) || 0);
-          return { ...dep, booked: Math.max(0, booked - qty), updatedAt: Date.now(), updatedBy: adminEmail };
-        });
-        if (!depTx.committed) throw new Error("The linked departure could not be updated.");
-
-        try {
-          await update(bookingRef, {
-            bookingStatus: "cancelled",
-            status: "cancelled",
-            cancelledAt: serverTimestamp(),
-            cancelledBy: adminEmail,
-            updatedAt: serverTimestamp(),
-            updatedBy: adminEmail,
-          });
-        } catch (err) {
-          await runTransaction(departureRef, (dep) => {
-            if (!dep || typeof dep !== "object") return dep;
-            return { ...dep, booked: Math.max(0, Number(dep.booked) || 0) + qty, updatedAt: Date.now(), updatedBy: adminEmail };
-          });
-          throw err;
-        }
+      const $v=id=>document.getElementById(id);
+      const form=$v("viatorForm"), tourSelect=$v("vTour"), dateSelect=$v("vDate"), pickupSelect=$v("vPickup");
+      const supportedTours=new Set(["-P3ApAXZ9b6eS_ru-CSS","-P3ArHAFv5y0stLzjk68","-P3VBD4yGToF2opZvXbw"]);
+      let viatorTours={}, converting=null, submitting=false;
+      const formMessage=(msg,bad=false)=>{$v("vMessage").textContent=msg;$v("vMessage").classList.toggle("bad",bad);};
+      function options(select,items,placeholder,desired=select.value){
+        select.replaceChildren(new Option(placeholder,""));
+        for(const [value,label] of items)select.add(new Option(label,value));
+        if([...select.options].some(o=>o.value===desired))select.value=desired;
       }
+      function currentDeparture(){return viatorTours[tourSelect.value]?.departures?.[dateSelect.value];}
+      function updateAvailability(){
+        const dep=currentDeparture();
+        if(!dep){$v("vAvailability").textContent="Choose a scheduled departure.";return;}
+        const held=Object.values(dep.holds||{}).filter(h=>Number.isInteger(h?.quantity)&&h.quantity>0&&Number.isFinite(h.expiresAt)&&(h.paymentPending===true||h.expiresAt>Date.now())).reduce((n,h)=>n+h.quantity,0);
+        $v("vAvailability").textContent=`${dep.time||""} • ${dep.capacity} capacity • ${dep.booked||0} booked • ${held} temporarily held • ${Math.max(0,dep.capacity-(dep.booked||0)-held)} unreserved${dep.sold===true?" • Closed to new bookings":""}. Final capacity checked on saving.`;
+      }
+      function refreshPickups(desired=pickupSelect.value){
+        options(pickupSelect,Object.values(currentDeparture()?.pickups||{}).filter(p=>p?.id&&p.label&&p.time).map(p=>[p.id,`${p.label} • ${p.time}`]),"Choose pickup",desired);
+        updateAvailability();
+      }
+      function refreshDates(desired=dateSelect.value,desiredPickup=pickupSelect.value){
+        const departures=viatorTours[tourSelect.value]?.departures||{};
+        options(dateSelect,Object.entries(departures).filter(([date,d])=>date!=="2099-12-31"&&(d?.sold!==true||converting?.date===date)).sort(([a],[b])=>a.localeCompare(b)).map(([date,d])=>[date,`${niceDate(date)} • ${d.time||""}`]),"Choose departure",desired);
+        refreshPickups(desiredPickup);
+      }
+      function refreshTours(){
+        options(tourSelect,Object.entries(viatorTours).filter(([id,t])=>supportedTours.has(id)&&t.active===true).map(([id,t])=>[id,t.name||id]),"Choose tour",converting?.tourId||tourSelect.value);
+        refreshDates(converting?.date||dateSelect.value);
+      }
+      onValue(ref(db,"tours"),snap=>{viatorTours=snap.val()||{};refreshTours();},err=>formMessage("Cannot load departures: "+err.message,true));
+      tourSelect.addEventListener("change",()=>{ $v("vAccepted").checked=false;refreshDates("",""); });
+      dateSelect.addEventListener("change",()=>{ $v("vAccepted").checked=false;refreshPickups(""); });
+      pickupSelect.addEventListener("change",()=>{$v("vAccepted").checked=false;});
+      function resetViator(){
+        converting=null;form.reset();tourSelect.disabled=false;dateSelect.disabled=false;$v("vQty").disabled=false;$v("vTotal").disabled=false;
+        $v("viatorReview").hidden=true;$v("vSave").textContent="Add Viator booking";refreshTours();formMessage("");
+      }
+      $v("vReset").addEventListener("click",()=>{if(!submitting)resetViator();});
+      function reviewViator(item){
+        if(submitting)return;
+        resetViator();const b=item.booking;
+        converting={tourId:item.tourId,date:b.dateKey,bookingId:item.bookingId};
+        $v("viatorEntry").open=true;refreshTours();refreshDates(b.dateKey,b.pickupId||"");
+        tourSelect.disabled=true;dateSelect.disabled=true;$v("vQty").disabled=true;
+        $v("vQty").value=b.qty;$v("vFirst").value=b.firstName||"";$v("vLast").value=b.lastName||"";
+        $v("vEmail").value=String(b.email||"").toLowerCase()==="viator@manual.com"?"":b.email||"";$v("vPhone").value=b.phone||"";$v("vTotal").value="";$v("vNotes").value=b.notes||"";
+        $v("viatorReview").hidden=false;$v("viatorReview").textContent=`Review existing booking ${b.reference||item.bookingId}. Original departure ${b.time||"—"}, pickup ${b.pickupTime||"—"}, ${b.qty} passengers, value ${money(b.total)}. Confirm this is the accepted Viator booking and check the current schedule before saving. Original booking ID and legacy value will be retained in history. Enter the actual net amount payable by Viator, if known; do not use the old recorded value.`;
+        $v("vSave").textContent="Convert existing booking to Viator";$v("viatorEntry").scrollIntoView({behavior:"smooth",block:"start"});
+      }
+      form.addEventListener("submit",async event=>{
+        event.preventDefault();if(submitting)return;
+        const dep=currentDeparture(),pickup=Object.values(dep?.pickups||{}).find(p=>p?.id===pickupSelect.value);
+        if(!dep||!pickup||!$v("vAccepted").checked){formMessage("Select the departure and pickup, then confirm Viator acceptance.",true);return;}
+        const input={action:converting?"convertViator":"createViator",tourId:tourSelect.value,date:dateSelect.value,quantity:Number($v("vQty").value),pickupId:pickup.id,expectedTime:dep.time,expectedPickupTime:pickup.time,viatorReference:$v("vRef").value,firstName:$v("vFirst").value,lastName:$v("vLast").value,email:$v("vEmail").value,phone:$v("vPhone").value,notes:$v("vNotes").value,externalAccepted:true,netPence:$v("vTotal").value===""?null:Math.round(Number($v("vTotal").value)*100),supplierConfirmation:$v("vSupplier").value,channel:$v("vChannel").value,additionalPassengers:$v("vAdditional").value};
+        if(converting)input.bookingId=converting.bookingId;
+        if(!confirm(`Save this accepted Viator booking for ${input.quantity} passenger(s) on ${input.date} at ${dep.time}? Pickup: ${pickup.label} at ${pickup.time}.`))return;
+        submitting=true;$v("vSave").disabled=true;$v("vReset").disabled=true;
+        try{const result=(await adminBookingCall(input)).data;resetViator();formMessage(`Booking saved. ${result.booked} booked; ${result.availableSeats} currently unreserved.`);}
+        catch(err){formMessage(`Booking not confirmed by server: ${err?.message||err}. Check the booking list before retrying.`,true);}
+        finally{submitting=false;$v("vSave").disabled=false;$v("vReset").disabled=false;}
+      });
 
       const sandboxMsgEl = document.getElementById("sandboxBookingsMsg");
       const sandboxListEl = document.getElementById("sandboxBookingsList");
@@ -1051,7 +1107,10 @@
           const cancelled = String(b.bookingStatus || b.status || "active").toLowerCase() === "cancelled";
           const paid = String(b.paymentStatus || "outstanding").toLowerCase() === "paid";
           const sumup = String(b.paymentProvider || "").toLowerCase() === "sumup";
-          const readOnly = sandbox || b.sandbox === true || sumup;
+          const readOnly = sandbox || b.sandbox === true || sumup || !!(b.checkoutId||b.transactionId||b.transactionCode) || String(b.reference||"").startsWith("TTL-LIVE-");
+          const viator = b.bookingSource === "Viator" && b.paymentProvider === "viator";
+          const sourceLabel = viator ? "VIATOR" : readOnly ? (sandbox ? "SANDBOX" : "WEBSITE / SUMUP") : "LEGACY • REVIEW REQUIRED";
+          const paymentLabel = viator ? "PAYMENT MANAGED BY VIATOR" : paid ? "PAID" : "OUTSTANDING";
           const row = document.createElement("div");
           row.style.borderBottom = "1px solid var(--line)";
           row.style.padding = "20px 0";
@@ -1067,8 +1126,17 @@
           const name = String(b.name || `${b.firstName || ""} ${b.lastName || ""}`).trim() || "Customer";
           const refText = String(b.reference || item.bookingId);
           const pickupText = b.pickupLabel ? ` • Pickup: ${String(b.pickupLabel)}${b.pickupTime ? " at " + String(b.pickupTime) : ""}` : "";
-          info.innerHTML = `<div style="color:rgba(255,255,255,.92);font-size:18px;font-weight:650;">${esc(name)}</div><div class="admin-msg" style="margin-top:6px;">${esc(String(b.tourTitle || item.tourId))} • ${esc(niceDate(b.dateKey))} • ${esc(String(b.time || ""))}${esc(pickupText)}</div><div class="admin-msg" style="margin-top:4px;">${Number(b.qty)||0} passenger${Number(b.qty)===1?"":"s"} • ${money(b.price)} each • ${money(b.total)} total • ${paid ? "PAID" : "OUTSTANDING"}${cancelled ? " • CANCELLED" : ""}</div><div class="admin-msg" style="margin-top:4px;">${esc(refText)} • ${esc(String(b.email || ""))} • ${esc(String(b.phone || ""))}</div>`;
+          info.innerHTML = `<div style="color:rgba(255,255,255,.92);font-size:18px;font-weight:650;">${esc(name)}</div><div class="admin-msg" style="margin-top:6px;">${esc(String(b.tourTitle || item.tourId))} • ${esc(niceDate(b.dateKey))} • ${esc(String(b.time || ""))}${esc(pickupText)}</div><div class="admin-msg" style="margin-top:4px;">${Number(b.qty)||0} passenger${Number(b.qty)===1?"":"s"} • ${viator?(Number.isSafeInteger(b.viatorNetPence)?money(b.viatorNetPence/100)+" net payable":"Net payable not recorded"):money(b.price)+" each • "+money(b.total)+" total"} • ${paymentLabel}${cancelled ? " • CANCELLED" : ""}</div><div class="admin-msg" style="margin-top:4px;">${esc(refText)} • ${esc(String(b.email || ""))} • ${esc(String(b.phone || ""))}</div>`;
 
+          const sourceInfo = document.createElement("div");
+          sourceInfo.className="admin-msg";
+          sourceInfo.textContent=sourceLabel+(viator?" • Reference: "+String(b.viatorReference||"—"):"");
+          info.append(sourceInfo);
+          if(viator){
+            const details=document.createElement("div");details.className="admin-msg";
+            details.textContent=[b.viatorChannel?"Channel: "+b.viatorChannel:"",b.viatorSupplierConfirmation?"Supplier confirmation: "+b.viatorSupplierConfirmation:"",b.additionalPassengers?"Additional passengers: "+b.additionalPassengers:""].filter(Boolean).join(" • ");
+            info.append(details);
+          }
           if (sumup || sandbox) {
             const paymentInfo = document.createElement("div");
             paymentInfo.className = "admin-msg";
@@ -1084,35 +1152,20 @@
           actions.style.gap = "8px";
           actions.style.justifyContent = "flex-end";
 
-          // Do not let the legacy manual controls alter provider-confirmed or sandbox records.
-          if (!cancelled && !readOnly) {
-            const pay = document.createElement("button");
-            pay.type = "button"; pay.className = paid ? "admin-btn quiet" : "admin-btn primary"; pay.textContent = paid ? "Mark outstanding" : "Mark paid";
-            pay.addEventListener("click", async () => {
-              try {
-                await update(ref(db, `bookings/${item.tourId}/${item.bookingId}`), {
-                  paymentStatus: paid ? "outstanding" : "paid",
-                  paymentAt: paid ? null : serverTimestamp(),
-                  paymentBy: paid ? null : adminEmail,
-                  updatedAt: serverTimestamp(), updatedBy: adminEmail,
-                });
-              } catch (err) { setBookingMsg(`Payment update failed: ${err?.message || err}`, "bad"); }
-            });
-
-            const cancel = document.createElement("button");
-            cancel.type = "button"; cancel.className = "admin-btn quiet"; cancel.textContent = "Cancel booking";
-            cancel.addEventListener("click", async () => {
-              if (!confirm(`Cancel ${refText}? The ${Number(b.qty)||0} seat(s) will be returned to the departure.`)) return;
-              cancel.disabled = true;
-              try { await cancelBooking(item.tourId, item.bookingId, b); setBookingMsg(`Booking cancelled: ${refText}`, "ok"); }
-              catch (err) { setBookingMsg(`Cancellation failed: ${err?.message || err}`, "bad"); cancel.disabled = false; }
-            });
-            actions.append(pay, cancel);
-          } else if (!cancelled && readOnly) {
-            const note = document.createElement("span");
-            note.className = "admin-msg";
-            note.textContent = sandbox || b.sandbox === true ? "Test record — read only" : "SumUp verified — read only";
-            actions.append(note);
+          if (!cancelled && !readOnly && viator) {
+            const cancel=document.createElement("button");cancel.type="button";cancel.className="admin-btn quiet";cancel.textContent="Record Viator cancellation";
+            cancel.addEventListener("click",async()=>{
+              if(!confirm(`Has ${b.viatorReference} already been cancelled in Viator? This records the cancellation and releases ${b.qty} seat(s). It does not issue a refund.`))return;
+              cancel.disabled=true;
+              try{await adminBookingCall({action:"cancelViator",tourId:item.tourId,date:b.dateKey,bookingId:item.bookingId,externalCancelled:true});setBookingMsg("Viator cancellation recorded.","ok");}
+              catch(err){setBookingMsg(`Cancellation not confirmed: ${err?.message||err}`,"bad");cancel.disabled=false;}
+            });actions.append(cancel);
+          } else if (!cancelled && !readOnly && !paid && !b.paymentProvider && b.bookingSource!=="Viator") {
+            const review=document.createElement("button");review.type="button";review.className="admin-btn primary";review.textContent="Review as Viator booking";
+            review.addEventListener("click",()=>reviewViator(item));actions.append(review);
+          } else if (!cancelled) {
+            const note=document.createElement("span");note.className="admin-msg";
+            note.textContent=readOnly?(sandbox||b.sandbox===true?"Test record — read only":"SumUp verified — read only"):"Legacy record — review required";actions.append(note);
           }
 
           top.append(info, actions);
@@ -1595,10 +1648,10 @@
           const departureRef = ref(db, `tours/${tourId}/departures/${date}`);
           await get(departureRef);
           const result = await runTransaction(departureRef, current => {
-            if (hasActiveReservations(current)) return;
+            if (hasActiveReservations(current) || Number(current?.booked || 0) > 0) return;
             return null;
           }, {applyLocally:false});
-          if (!result.committed) throw new Error("Active checkout prevents deletion. Try again after the reservation expires.");
+          if (!result.committed) throw new Error("Existing bookings or active reservations prevent deletion.");
           clearDepartureForm(false);
           scheduleDateEl.value = date;
           setMsg(scheduleMsgEl, `Departure removed: ${date}`, "ok");
