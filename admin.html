@@ -200,6 +200,7 @@
       margin-top: 28px;
     }
 
+    #scheduleDepartureGroup[hidden], #scheduleBulkGroup[hidden] { display:none!important; }
     .field-group {
       display: flex;
       flex-direction: column;
@@ -675,7 +676,7 @@
               <div class="schedule-editor">
                 <div class="eyebrow">Live availability</div>
                 <h1 class="admin-section-title">Schedule</h1>
-                <p class="admin-lead">Choose a tour, then select a date in the calendar. Existing departures are highlighted and can be selected to amend them.</p>
+                <p class="admin-lead">Choose a tour, then select a date. Choose an existing departure time to amend it, or add another departure on the same date.</p>
                 <div class="admin-stack">
                   <div class="field-group">
                     <label class="field-label" for="scheduleTour">Tour</label>
@@ -691,6 +692,14 @@
                     <div id="scheduleMultiCount" class="admin-msg" hidden>0 dates selected</div>
                   </div>
                   <input id="scheduleDate" type="date" />
+                  <div id="scheduleDepartureGroup" class="field-group" hidden>
+                    <label class="field-label" for="scheduleDepartureChoice">Departure on selected date</label>
+                    <select id="scheduleDepartureChoice" class="admin-field"><option value="">Add new departure</option></select>
+                  </div>
+                  <div id="scheduleBulkGroup" class="field-group" hidden>
+                    <label class="field-label" for="scheduleBulkAction">Multiple dates action</label>
+                    <select id="scheduleBulkAction" class="admin-field"><option value="add">Add departure at entered time</option><option value="update">Update existing departures at entered time</option></select>
+                  </div>
 
                   <div class="field-group">
                     <label class="field-label" for="scheduleTime">Departure</label>
@@ -1061,12 +1070,12 @@
       }
       function refreshDates(desired=dateSelect.value,desiredPickup=pickupSelect.value){
         const departures=viatorTours[tourSelect.value]?.departures||{};
-        options(dateSelect,Object.entries(departures).filter(([date,d])=>date!=="2099-12-31"&&(d?.sold!==true||converting?.date===date)).sort(([a],[b])=>a.localeCompare(b)).map(([date,d])=>[date,`${niceDate(date)} • ${d.time||""}`]),"Choose departure",desired);
+        options(dateSelect,Object.entries(departures).filter(([date,d])=>d?.date&&d.date!=="2099-12-31"&&(d?.sold!==true||converting?.departureId===date)).sort(([,a],[,b])=>String(a.date).localeCompare(String(b.date))||String(a.time).localeCompare(String(b.time))).map(([id,d])=>[id,`${niceDate(d.date)} • ${d.time||""}`]),"Choose departure",desired);
         refreshPickups(desiredPickup);
       }
       function refreshTours(){
         options(tourSelect,Object.entries(viatorTours).filter(([id,t])=>supportedTours.has(id)&&t.active===true).map(([id,t])=>[id,t.name||id]),"Choose tour",converting?.tourId||tourSelect.value);
-        refreshDates(converting?.date||dateSelect.value);
+        refreshDates(converting?.departureId||dateSelect.value);
       }
       onValue(ref(db,"tours"),snap=>{viatorTours=snap.val()||{};refreshTours();},err=>formMessage("Cannot load departures: "+err.message,true));
       tourSelect.addEventListener("change",()=>{ $v("vAccepted").checked=false;refreshDates("",""); });
@@ -1080,8 +1089,8 @@
       function reviewViator(item,editing=false){
         if(submitting)return;
         resetViator();const b=item.booking;
-        converting={tourId:item.tourId,date:b.dateKey,bookingId:item.bookingId,editing,booking:b};
-        $v("viatorEntry").open=true;refreshTours();refreshDates(b.dateKey,b.pickupId||"");
+        converting={tourId:item.tourId,date:b.dateKey,departureId:b.departureId||b.dateKey,bookingId:item.bookingId,editing,booking:b};
+        $v("viatorEntry").open=true;refreshTours();refreshDates(converting.departureId,b.pickupId||"");
         tourSelect.disabled=true;dateSelect.disabled=true;$v("vQty").disabled=true;
         $v("vQty").value=b.qty;$v("vFirst").value=b.firstName||"";$v("vLast").value=b.lastName||"";
         $v("vEmail").value=String(b.email||"").toLowerCase()==="viator@manual.com"?"":b.email||"";$v("vPhone").value=b.phone||"";$v("vTotal").value="";$v("vNotes").value=b.notes||"";
@@ -1100,7 +1109,7 @@
         const dep=currentDeparture(),pickup=Object.values(dep?.pickups||{}).find(p=>p?.id===pickupSelect.value);
         if(!dep||!pickup||!$v("vAccepted").checked){formMessage("Select the departure and pickup, then confirm Viator acceptance.",true);return;}
         if(converting?.editing&&(dep.time!==converting.booking.time||pickup.time!==converting.booking.pickupTime||pickup.id!==converting.booking.pickupId)){formMessage("The current schedule differs from this booking. Schedule amendments are not supported by this edit form.",true);return;}
-        const input={action:converting?(converting.editing?"editViator":"convertViator"):"createViator",tourId:tourSelect.value,date:dateSelect.value,quantity:Number($v("vQty").value),pickupId:pickup.id,expectedTime:dep.time,expectedPickupTime:pickup.time,viatorReference:$v("vRef").value,firstName:$v("vFirst").value,lastName:$v("vLast").value,email:$v("vEmail").value,phone:$v("vPhone").value,notes:$v("vNotes").value,externalAccepted:true,netPence:$v("vTotal").value===""?null:Math.round(Number($v("vTotal").value)*100),supplierConfirmation:$v("vSupplier").value,channel:$v("vChannel").value,additionalPassengers:$v("vAdditional").value};
+        const input={action:converting?(converting.editing?"editViator":"convertViator"):"createViator",tourId:tourSelect.value,date:dep.date,departureId:dateSelect.value,quantity:Number($v("vQty").value),pickupId:pickup.id,expectedTime:dep.time,expectedPickupTime:pickup.time,viatorReference:$v("vRef").value,firstName:$v("vFirst").value,lastName:$v("vLast").value,email:$v("vEmail").value,phone:$v("vPhone").value,notes:$v("vNotes").value,externalAccepted:true,netPence:$v("vTotal").value===""?null:Math.round(Number($v("vTotal").value)*100),supplierConfirmation:$v("vSupplier").value,channel:$v("vChannel").value,additionalPassengers:$v("vAdditional").value};
         if(converting)input.bookingId=converting.bookingId;
         if(converting?.editing){const b=converting.booking;Object.assign(input,{expectedUpdatedAt:b.updatedAt,expectedTime:b.time,expectedPickupTime:b.pickupTime,pickupId:b.pickupId});}
         if(!confirm(converting?.editing?"Save these Viator details without changing seats or schedule?":`Save this accepted Viator booking for ${input.quantity} passenger(s) on ${input.date} at ${dep.time}? Pickup: ${pickup.label} at ${pickup.time}.`))return;
@@ -1135,7 +1144,7 @@
         if(edit){
           $v("wName").value=b.name||"";$v("wAdditional").value=b.additionalPassengers||"";$v("wEmail").value=b.email||"";$v("wPhone").value=b.phone||"";
           const select=$v("wPickup");select.replaceChildren();const original=new Option(`${b.pickupLabel||b.pickupId} • ${b.pickupTime} (current)`,b.pickupId);original.dataset.time=b.pickupTime;select.add(original);
-          const departure=viatorTours[item.tourId]?.departures?.[b.dateKey];
+          const departure=viatorTours[item.tourId]?.departures?.[b.departureId||b.dateKey];
           if(b.bookingStatus!=="cancelled"&&websiteUpcoming(b)&&departure?.time===b.time){for(const p of Object.values(departure.pickups||{})){if(p?.id&&p.id!==b.pickupId&&p.label&&p.time){const o=new Option(`${p.label} • ${p.time}`,p.id);o.dataset.time=p.time;select.add(o);}}}
           select.value=b.pickupId;select.disabled=select.options.length===1;
         }
@@ -1276,6 +1285,18 @@
       const scheduleTourEl = document.getElementById("scheduleTour");
       const scheduleDateEl = document.getElementById("scheduleDate");
       const scheduleTimeEl = document.getElementById("scheduleTime");
+      const departureChoice=document.getElementById("scheduleDepartureChoice"),departureGroup=document.getElementById("scheduleDepartureGroup"),bulkGroup=document.getElementById("scheduleBulkGroup"),bulkAction=document.getElementById("scheduleBulkAction");
+      let editingId="",editBaseline=null,savingSchedule=false;
+      const onDate=(departures,date)=>Object.entries(departures||{}).filter(([,d])=>d?.date===date).sort(([,a],[,b])=>String(a.time).localeCompare(String(b.time)));
+      const pickupSignature=p=>JSON.stringify(Object.entries(p||{}).sort(([a],[b])=>a.localeCompare(b)).map(([id,d])=>[id,d.id,d.label,d.time]));
+      const scheduleSignature=d=>JSON.stringify([d?.date,d?.time,d?.price,d?.capacity,d?.sold===true,pickupSignature(d?.pickups),d?.updatedAt]);
+      function refreshDepartureChoices(){
+        departureGroup.hidden=isMultiple()||!scheduleDateEl.value;
+        bulkGroup.hidden=!isMultiple();
+        departureChoice.replaceChildren(new Option("Add new departure",""));
+        for(const [id,d] of onDate(currentDepartures,scheduleDateEl.value))departureChoice.add(new Option(`${d.time} • ${d.booked||0}/${d.capacity} booked${d.sold?' • SOLD':''}`,id));
+        departureChoice.value=editingId;
+      }
       const schedulePriceEl = document.getElementById("schedulePrice");
       const scheduleCapacityEl = document.getElementById("scheduleCapacity");
       const scheduleSoldEl = document.getElementById("scheduleSold");
@@ -1285,9 +1306,10 @@
       const isMultiple = () => dateModeEls.some(el => el.value === "multiple" && el.checked);
       function updateMultiState() {
         multiCountEl.hidden = !isMultiple();
+        refreshDepartureChoices();
         multiCountEl.textContent = `${multiDates.size} date${multiDates.size === 1 ? "" : "s"} selected`;
         if (isMultiple()) {
-          saveDepartureBtn.textContent = "Save selected dates";
+          saveDepartureBtn.textContent = bulkAction.value==="update"?"Update selected dates":"Add to selected dates";
           removeDepartureBtn.classList.remove("is-visible");
         }
       }
@@ -1381,6 +1403,7 @@
       }
 
       function clearDepartureForm(clearDate = false) {
+        editingId="";editBaseline=null;
         if (clearDate) scheduleDateEl.value = "";
         scheduleTimeEl.value = "";
         schedulePriceEl.value = "";
@@ -1393,34 +1416,31 @@
       }
 
       function loadDeparture(date) {
+        if(savingSchedule)return;
         if (isMultiple()) {
-          if (multiDates.has(date)) multiDates.delete(date);
-          else multiDates.add(date);
-          updateMultiState();
-          renderCalendar();
-          return;
+          if (multiDates.has(date)) multiDates.delete(date);else multiDates.add(date);
+          updateMultiState();renderCalendar();return;
         }
-        scheduleDateEl.value = date;
-        const dep = currentDepartures[date];
-
-        if (dep && typeof dep === "object") {
-          scheduleTimeEl.value = String(dep.time || "");
-          schedulePriceEl.value = Number.isFinite(Number(dep.price)) ? Number(dep.price) : "";
-          scheduleCapacityEl.value = Number.isFinite(Number(dep.capacity)) ? Number(dep.capacity) : "";
-          scheduleSoldEl.checked = dep.sold === true;
-          setPickupControls(dep.pickups || {});
-          saveDepartureBtn.textContent = "Update departure";
-          removeDepartureBtn.classList.add("is-visible");
-          const booked = Math.max(0, Number(dep.booked) || 0);
-          setMsg(scheduleMsgEl, `${date} selected • ${booked} seat${booked === 1 ? "" : "s"} booked`, null);
-        } else {
-          clearDepartureForm(false);
-          scheduleDateEl.value = date;
-          setMsg(scheduleMsgEl, `${date} selected • New departure`, null);
-        }
-
+        scheduleDateEl.value=date;
+        const choices=onDate(currentDepartures,date);
+        selectScheduleDeparture(choices.length===1?choices[0][0]:"");
         renderCalendar();
       }
+      function selectScheduleDeparture(id){
+        const date=scheduleDateEl.value;
+        clearDepartureForm(false);editingId=id;
+        const dep=id?currentDepartures[id]:null;
+        if(dep&&dep.date===date){
+          editBaseline=scheduleSignature(dep);
+          scheduleTimeEl.value=String(dep.time||"");schedulePriceEl.value=dep.price??"";scheduleCapacityEl.value=dep.capacity??"";scheduleSoldEl.checked=dep.sold===true;setPickupControls(dep.pickups||{});
+          saveDepartureBtn.textContent="Update departure";removeDepartureBtn.classList.add("is-visible");
+          setMsg(scheduleMsgEl,`${date} at ${dep.time} selected • ${dep.booked||0} booked`,null);
+        }else{editingId="";setMsg(scheduleMsgEl,`${date} selected • Add new departure`,null);}
+        refreshDepartureChoices();
+      }
+      departureChoice.addEventListener("change",()=>{if(!savingSchedule)selectScheduleDeparture(departureChoice.value);});
+      scheduleDateEl.addEventListener("change",()=>{if(!isMultiple()&&!savingSchedule&&scheduleDateEl.value)loadDeparture(scheduleDateEl.value);});
+      bulkAction.addEventListener("change",updateMultiState);
 
       function renderCalendar() {
         if (!calendarGridEl || !calendarTitleEl) return;
@@ -1453,7 +1473,8 @@
           button.setAttribute("aria-label", key);
 
           if (key === today) button.classList.add("is-today");
-          if (currentDepartures[key]) button.classList.add("has-departure");
+          const scheduled=onDate(currentDepartures,key);
+          if(scheduled.length){button.classList.add("has-departure");button.title=scheduled.map(([,d])=>d.time).join(", ");if(scheduled.length>1)button.textContent=`${day} (${scheduled.length})`;}
           if (isMultiple() && multiDates.has(key)) button.classList.add("is-multi-selected");
           if (!isMultiple() && scheduleDateEl.value === key) button.classList.add("is-selected");
 
@@ -1593,17 +1614,7 @@
               null
             );
 
-            if (!isMultiple() && scheduleDateEl.value && currentDepartures[scheduleDateEl.value]) {
-              const selected = scheduleDateEl.value;
-              const dep = currentDepartures[selected];
-              scheduleTimeEl.value = String(dep.time || "");
-              schedulePriceEl.value = Number.isFinite(Number(dep.price)) ? Number(dep.price) : "";
-              scheduleCapacityEl.value = Number.isFinite(Number(dep.capacity)) ? Number(dep.capacity) : "";
-          scheduleSoldEl.checked = dep.sold === true;
-              setPickupControls(dep.pickups || {});
-              saveDepartureBtn.textContent = "Update departure";
-              removeDepartureBtn.classList.add("is-visible");
-            }
+            refreshDepartureChoices();
 
             renderCalendar();
           },
@@ -1652,15 +1663,15 @@
           setMsg(scheduleMsgEl, "Past dates cannot be scheduled.", "bad");
           return;
         }
-        if (!time) {
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
           setMsg(scheduleMsgEl, "Departure time required.", "bad");
           return;
         }
-        if (!Number.isFinite(price) || price < 0) {
+        if (schedulePriceEl.value==="" || !Number.isFinite(price) || price < 0) {
           setMsg(scheduleMsgEl, "Valid price required.", "bad");
           return;
         }
-        if (!Number.isInteger(capacity) || capacity < 1) {
+        if (!Number.isInteger(capacity) || capacity < 1 || capacity > 7) {
           setMsg(scheduleMsgEl, "Valid capacity required.", "bad");
           return;
         }
@@ -1672,81 +1683,61 @@
           }
         }
 
-        if (isMultiple()) {
-          const existingDates = dates.filter(d => currentDepartures[d]);
-          if (existingDates.length && !confirm(`${existingDates.length} selected date(s) already have departures. Update their time, price, capacity, pickup stops and SOLD setting? Existing booked counts will be retained.`)) return;
-          saveDepartureBtn.disabled = true;
-          let saved = 0;
-          const failures = [];
-          try {
-            for (const key of dates) {
-              try {
-                const depRef = ref(db, `tours/${tourId}/departures/${key}`);
-                const result = await runTransaction(depRef, current => {
-                  const booked = Math.max(0, Number(current?.booked) || 0);
-                  if (booked > capacity || hasActiveReservations(current)) return;
-                  return {
-                    ...(current && typeof current === "object" ? current : {}),
-                    date: key, time, price, capacity, pickups, booked, sold,
-                    createdAt: current?.createdAt || Date.now(),
-                    updatedAt: Date.now(), updatedBy: adminEmail
-                  };
-                }, { applyLocally: false });
-                if (!result.committed) throw new Error("Active checkout or existing bookings prevent this change");
-                saved++;
-                multiDates.delete(key);
-              } catch (err) { failures.push(`${key}: ${err?.message || err}`); }
-            }
-            updateMultiState();
-            renderCalendar();
-            setMsg(scheduleMsgEl, failures.length
-              ? `${saved} saved; ${failures.length} failed. ${failures.join(" | ")}`
-              : `${saved} independent departures saved to Firebase.`, failures.length ? "bad" : "ok");
-          } finally { saveDepartureBtn.disabled = false; }
-          return;
-        }
-
-        try {
-          const depRef = ref(db, `tours/${tourId}/departures/${date}`);
-          const existing = await get(depRef);
-          const result = await runTransaction(depRef, current => {
-            const booked = Math.max(0, Number(current?.booked) || 0);
-            if (booked > capacity || hasActiveReservations(current)) return;
-            return { ...(current || {}), date, time, price, capacity, pickups, booked, sold,
-              createdAt: current?.createdAt || Date.now(), updatedAt: serverTimestamp(), updatedBy: adminEmail };
-          }, {applyLocally:false});
-          if (!result.committed) throw new Error("Active checkout or existing bookings prevent this change. Try again after the reservation expires.");
-          setMsg(scheduleMsgEl, `${existing.exists() ? "Departure updated" : "Departure added"}: ${date} at ${time}`, "ok");
-
-          saveDepartureBtn.textContent = "Update departure";
-          removeDepartureBtn.classList.add("is-visible");
-        } catch (err) {
-          setMsg(scheduleMsgEl, `Error: ${err?.message || err}`, "bad");
-        }
+        if(!Object.keys(pickups).length){setMsg(scheduleMsgEl,"Select at least one pickup stop.","bad");return;}
+        if(savingSchedule)return;
+        const multiple=isMultiple(),mode=multiple?bulkAction.value:(editingId?"update":"add");
+        const baseline=editingId?editBaseline:null, selectedId=editingId;
+        if(multiple&&!confirm(`${mode==="update"?"Update existing":"Add new"} ${time} departure on ${dates.length} selected date(s)? Other departure times will remain unchanged.`))return;
+        savingSchedule=true;saveDepartureBtn.disabled=true;removeDepartureBtn.disabled=true;scheduleTourEl.disabled=true;scheduleDateEl.disabled=true;departureChoice.disabled=true;bulkAction.disabled=true;dateModeEls.forEach(e=>e.disabled=true);
+        let saved=0,lastId="";const failures=[];
+        try{
+          for(const day of dates){
+            try{
+              const departuresRef=ref(db,`tours/${tourId}/departures`);
+              await get(departuresRef);
+              const newId=day+"_"+crypto.randomUUID().replaceAll("-","");
+              let resultId="",reason="Schedule changed. Refresh and try again.";
+              const result=await runTransaction(departuresRef,current=>{
+                const all=current||{},same=onDate(all,day),matching=same.filter(([,d])=>d.time===time);
+                const id=mode==="update"?(multiple?(matching.length===1?matching[0][0]:null):selectedId):(!same.length&&!all[day]?day:newId);
+                if(!id){reason="No unique departure at that time to update.";return;}
+                const old=all[id];
+                if(mode==="update"&&(!old||old.date!==day||(!multiple&&scheduleSignature(old)!==baseline))){reason="Departure changed. Reopen it before saving.";return;}
+                if(mode==="add"&&(old||matching.length)){reason="A departure at this time already exists. Select it to edit.";return;}
+                if(same.some(([other,d])=>other!==id&&d.time===time)){reason="Another departure already uses this time.";return;}
+                const booked=Number(old?.booked||0);
+                if(!Number.isInteger(booked)||booked<0||booked>capacity||hasActiveReservations(old)){reason="Active reservations or booked seats prevent this change.";return;}
+                if(booked>0&&(old.time!==time||pickupSignature(old.pickups)!==pickupSignature(pickups))){reason="Booked departure time and pickup details must remain unchanged.";return;}
+                resultId=id;
+                return {...all,[id]:{...(old||{}),date:day,time,price,capacity,pickups,booked,sold,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),updatedBy:adminEmail}};
+              },{applyLocally:false});
+              if(!result.committed)throw new Error(reason);
+              saved++;lastId=resultId;multiDates.delete(day);
+              currentDepartures=result.snapshot.val()||{};
+            }catch(err){failures.push(`${day}: ${err?.message||err}`);}
+          }
+          if(!multiple&&lastId&&scheduleTourEl.value===tourId&&scheduleDateEl.value===date)selectScheduleDeparture(lastId);
+          updateMultiState();renderCalendar();
+          setMsg(scheduleMsgEl,failures.length?`${saved} saved; ${failures.length} failed. ${failures.join(" | ")}`:`${saved} departure${saved===1?"":"s"} saved at ${time}.`,failures.length?"bad":"ok");
+        }finally{savingSchedule=false;saveDepartureBtn.disabled=false;removeDepartureBtn.disabled=false;scheduleTourEl.disabled=false;scheduleDateEl.disabled=false;departureChoice.disabled=false;bulkAction.disabled=false;dateModeEls.forEach(e=>e.disabled=false);}
       });
 
-      removeDepartureBtn.addEventListener("click", async () => {
-        const tourId = scheduleTourEl.value;
-        const date = scheduleDateEl.value;
-        if (!tourId || !date || !currentDepartures[date]) return;
-
-        if (!confirm(`Remove ${date} departure?`)) return;
-
-        try {
-          const departureRef = ref(db, `tours/${tourId}/departures/${date}`);
-          await get(departureRef);
-          const result = await runTransaction(departureRef, current => {
-            if (hasActiveReservations(current) || Number(current?.booked || 0) > 0) return;
-            return null;
-          }, {applyLocally:false});
-          if (!result.committed) throw new Error("Existing bookings or active reservations prevent deletion.");
-          clearDepartureForm(false);
-          scheduleDateEl.value = date;
-          setMsg(scheduleMsgEl, `Departure removed: ${date}`, "ok");
-          renderCalendar();
-        } catch (err) {
-          setMsg(scheduleMsgEl, `Error: ${err?.message || err}`, "bad");
-        }
+      removeDepartureBtn.addEventListener("click",async()=>{
+        const tourId=scheduleTourEl.value,date=scheduleDateEl.value,id=editingId,dep=currentDepartures[id],baseline=editBaseline;
+        if(savingSchedule||isMultiple()||!tourId||!dep||dep.date!==date)return;
+        if(!confirm(`Remove ${date} departure at ${dep.time}? Other departure times will remain.`))return;
+        savingSchedule=true;saveDepartureBtn.disabled=true;removeDepartureBtn.disabled=true;scheduleTourEl.disabled=true;scheduleDateEl.disabled=true;departureChoice.disabled=true;bulkAction.disabled=true;dateModeEls.forEach(e=>e.disabled=true);
+        try{
+          const departureRef=ref(db,`tours/${tourId}/departures`);await get(departureRef);
+          const result=await runTransaction(departureRef,current=>{
+            const old=current?.[id];if(!old||scheduleSignature(old)!==baseline||hasActiveReservations(old)||Number(old.booked||0)>0)return;
+            const next={...current};delete next[id];return next;
+          },{applyLocally:false});
+          if(!result.committed)throw new Error("Departure changed or existing bookings or active reservations prevent deletion.");
+          currentDepartures=result.snapshot.val()||{};selectScheduleDeparture("");renderCalendar();
+          setMsg(scheduleMsgEl,`Departure removed: ${date} at ${dep.time}`,"ok");
+        }catch(err){setMsg(scheduleMsgEl,`Error: ${err?.message||err}`,"bad");}
+        finally{savingSchedule=false;saveDepartureBtn.disabled=false;removeDepartureBtn.disabled=false;scheduleTourEl.disabled=false;scheduleDateEl.disabled=false;departureChoice.disabled=false;bulkAction.disabled=false;dateModeEls.forEach(e=>e.disabled=false);}
       });
 
       renderCalendar();
