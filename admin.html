@@ -1051,28 +1051,37 @@
       dateSelect.addEventListener("change",()=>{ $v("vAccepted").checked=false;refreshPickups(""); });
       pickupSelect.addEventListener("change",()=>{$v("vAccepted").checked=false;});
       function resetViator(){
-        converting=null;form.reset();tourSelect.disabled=false;dateSelect.disabled=false;$v("vQty").disabled=false;$v("vTotal").disabled=false;
+        converting=null;form.reset();tourSelect.disabled=false;dateSelect.disabled=false;pickupSelect.disabled=false;$v("vRef").readOnly=false;$v("vQty").disabled=false;$v("vTotal").disabled=false;
         $v("viatorReview").hidden=true;$v("vSave").textContent="Add Viator booking";refreshTours();formMessage("");
       }
       $v("vReset").addEventListener("click",()=>{if(!submitting)resetViator();});
-      function reviewViator(item){
+      function reviewViator(item,editing=false){
         if(submitting)return;
         resetViator();const b=item.booking;
-        converting={tourId:item.tourId,date:b.dateKey,bookingId:item.bookingId};
+        converting={tourId:item.tourId,date:b.dateKey,bookingId:item.bookingId,editing,booking:b};
         $v("viatorEntry").open=true;refreshTours();refreshDates(b.dateKey,b.pickupId||"");
         tourSelect.disabled=true;dateSelect.disabled=true;$v("vQty").disabled=true;
         $v("vQty").value=b.qty;$v("vFirst").value=b.firstName||"";$v("vLast").value=b.lastName||"";
         $v("vEmail").value=String(b.email||"").toLowerCase()==="viator@manual.com"?"":b.email||"";$v("vPhone").value=b.phone||"";$v("vTotal").value="";$v("vNotes").value=b.notes||"";
         $v("viatorReview").hidden=false;$v("viatorReview").textContent=`Review existing booking ${b.reference||item.bookingId}. Original departure ${b.time||"—"}, pickup ${b.pickupTime||"—"}, ${b.qty} passengers, value ${money(b.total)}. Confirm this is the accepted Viator booking and check the current schedule before saving. Original booking ID and legacy value will be retained in history. Enter the actual net amount payable by Viator, if known; do not use the old recorded value.`;
-        $v("vSave").textContent="Convert existing booking to Viator";$v("viatorEntry").scrollIntoView({behavior:"smooth",block:"start"});
+        $v("vSave").textContent="Convert existing booking to Viator";
+        if(editing){
+          pickupSelect.disabled=true;$v("vRef").readOnly=true;
+          $v("vRef").value=b.viatorReference||"";$v("vSupplier").value=b.viatorSupplierConfirmation||"";$v("vChannel").value=b.viatorChannel||"Viator";$v("vAdditional").value=b.additionalPassengers||"";$v("vTotal").value=Number.isSafeInteger(b.viatorNetPence)?(b.viatorNetPence/100).toFixed(2):"";
+          $v("viatorReview").textContent="Edit the recorded Viator details. Departure, pickup, passenger count and booking reference will remain unchanged. No payment or email will be generated.";
+          $v("vSave").textContent="Save Viator booking details";
+        }
+        $v("viatorEntry").scrollIntoView({behavior:"smooth",block:"start"});
       }
       form.addEventListener("submit",async event=>{
         event.preventDefault();if(submitting)return;
         const dep=currentDeparture(),pickup=Object.values(dep?.pickups||{}).find(p=>p?.id===pickupSelect.value);
         if(!dep||!pickup||!$v("vAccepted").checked){formMessage("Select the departure and pickup, then confirm Viator acceptance.",true);return;}
-        const input={action:converting?"convertViator":"createViator",tourId:tourSelect.value,date:dateSelect.value,quantity:Number($v("vQty").value),pickupId:pickup.id,expectedTime:dep.time,expectedPickupTime:pickup.time,viatorReference:$v("vRef").value,firstName:$v("vFirst").value,lastName:$v("vLast").value,email:$v("vEmail").value,phone:$v("vPhone").value,notes:$v("vNotes").value,externalAccepted:true,netPence:$v("vTotal").value===""?null:Math.round(Number($v("vTotal").value)*100),supplierConfirmation:$v("vSupplier").value,channel:$v("vChannel").value,additionalPassengers:$v("vAdditional").value};
+        if(converting?.editing&&(dep.time!==converting.booking.time||pickup.time!==converting.booking.pickupTime||pickup.id!==converting.booking.pickupId)){formMessage("The current schedule differs from this booking. Schedule amendments are not supported by this edit form.",true);return;}
+        const input={action:converting?(converting.editing?"editViator":"convertViator"):"createViator",tourId:tourSelect.value,date:dateSelect.value,quantity:Number($v("vQty").value),pickupId:pickup.id,expectedTime:dep.time,expectedPickupTime:pickup.time,viatorReference:$v("vRef").value,firstName:$v("vFirst").value,lastName:$v("vLast").value,email:$v("vEmail").value,phone:$v("vPhone").value,notes:$v("vNotes").value,externalAccepted:true,netPence:$v("vTotal").value===""?null:Math.round(Number($v("vTotal").value)*100),supplierConfirmation:$v("vSupplier").value,channel:$v("vChannel").value,additionalPassengers:$v("vAdditional").value};
         if(converting)input.bookingId=converting.bookingId;
-        if(!confirm(`Save this accepted Viator booking for ${input.quantity} passenger(s) on ${input.date} at ${dep.time}? Pickup: ${pickup.label} at ${pickup.time}.`))return;
+        if(converting?.editing){const b=converting.booking;Object.assign(input,{expectedUpdatedAt:b.updatedAt,expectedTime:b.time,expectedPickupTime:b.pickupTime,pickupId:b.pickupId});}
+        if(!confirm(converting?.editing?"Save these Viator details without changing seats or schedule?":`Save this accepted Viator booking for ${input.quantity} passenger(s) on ${input.date} at ${dep.time}? Pickup: ${pickup.label} at ${pickup.time}.`))return;
         submitting=true;$v("vSave").disabled=true;$v("vReset").disabled=true;
         try{const result=(await adminBookingCall(input)).data;resetViator();formMessage(`Booking saved. ${result.booked} booked; ${result.availableSeats} currently unreserved.`);}
         catch(err){formMessage(`Booking not confirmed by server: ${err?.message||err}. Check the booking list before retrying.`,true);}
@@ -1153,6 +1162,7 @@
           actions.style.justifyContent = "flex-end";
 
           if (!cancelled && !readOnly && viator) {
+            const edit=document.createElement("button");edit.type="button";edit.className="admin-btn primary";edit.textContent="Edit Viator booking";edit.addEventListener("click",()=>reviewViator(item,true));actions.append(edit);
             const cancel=document.createElement("button");cancel.type="button";cancel.className="admin-btn quiet";cancel.textContent="Record Viator cancellation";
             cancel.addEventListener("click",async()=>{
               if(!confirm(`Has ${b.viatorReference} already been cancelled in Viator? This records the cancellation and releases ${b.qty} seat(s). It does not issue a refund.`))return;
