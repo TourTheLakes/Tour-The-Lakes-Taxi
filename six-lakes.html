@@ -1112,7 +1112,7 @@ html, body {
             <h3 class="booking-subheading">Choose a date</h3>
             <div class="booking-calendar"><div class="calendar-header"><button class="calendar-nav" id="calendarPrev" type="button" aria-label="Previous month">‹</button><div class="calendar-title" id="calendarTitle"></div><button class="calendar-nav" id="calendarNext" type="button" aria-label="Next month">›</button></div><div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="calendar-grid" id="calendarGrid" aria-label="Available Six Lakes Splendour departure dates"></div></div>
             <p class="booking-status" id="bookingStatus">Select an available departure date.</p>
-            <div class="booking-selection"><div class="booking-selection-row"><span>Date</span><strong id="selectedDateText">Not selected</strong></div><div class="booking-selection-row"><span>Departure</span><strong id="selectedTimeText">—</strong></div><div class="booking-selection-row"><span>Total</span><strong id="selectedTotalText">—</strong></div><button class="booking-continue" id="bookingContinue" type="button" disabled>Continue to booking</button></div>
+            <div class="booking-selection"><div class="booking-selection-row"><span>Date</span><strong id="selectedDateText">Not selected</strong></div><div class="booking-selection-row"><span>Departure</span><strong id="selectedTimeText">—</strong><select id="departureChoice" aria-label="Choose departure time" hidden style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;padding:5px;max-width:65%;"></select></div><div class="booking-selection-row"><span>Total</span><strong id="selectedTotalText">—</strong></div><button class="booking-continue" id="bookingContinue" type="button" disabled>Continue to booking</button></div>
           </div>
         </div>
       </aside>
@@ -1171,6 +1171,9 @@ html, body {
     let quantity = 1;
     let selectedDateKey = "";
     let selectedDeparture = null;
+    let selectedDepartureId = "";
+    const departureChoice=document.getElementById("departureChoice");
+    const usable=d=>!d.sold&&d.remaining>0&&Number.isFinite(d.price)&&d.price>=0&&Object.values(d.pickups||{}).some(p=>p?.id&&p.label&&p.time);
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -1192,33 +1195,47 @@ html, body {
 
     function renderSelection() {
       continueBtn.disabled = true;
-      qtyMinus.disabled=busy||quantity<=1; qtyPlus.disabled=busy;
-      qtyValue.textContent = String(quantity);
       if (selectedDateKey && selectedDateKey < earliestBookableDateKey()) {
-        selectedDateKey = ""; selectedDeparture = null;
+        selectedDateKey="";selectedDepartureId="";
       }
-      if (!selectedDeparture || !selectedDateKey) {
-        selectedDateText.textContent = "Not selected"; selectedTimeText.textContent = "—"; selectedTotalText.textContent = "—";
-        priceEl.textContent = "Select a date"; capacityEl.innerHTML = "Live capacity<br />will appear here"; return;
+      const day=availability.get(selectedDateKey), choices=day?.choices||[];
+      departureChoice.hidden=choices.length<=1;
+      selectedTimeText.hidden=choices.length>1;
+      if(!day||!choices.length){
+        selectedDeparture=null;selectedDepartureId="";
+        selectedDateText.textContent="Not selected";selectedTimeText.textContent="—";selectedTotalText.textContent="—";
+        priceEl.textContent="Select a date";capacityEl.innerHTML="Live capacity<br />will appear here";
+        qtyValue.textContent=String(quantity);qtyMinus.disabled=busy||quantity<=1;qtyPlus.disabled=busy||quantity>=12;return;
       }
-      const selectedDate = new Date(`${selectedDateKey}T12:00:00`);
-      selectedDateText.textContent = selectedDate.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short", year:"numeric" });
-      selectedTimeText.textContent = selectedDeparture.time || "See departure details";
-      priceEl.textContent = selectedDeparture.price != null ? `From ${money(selectedDeparture.price)}` : "Price on schedule";
-      const remaining = Number(selectedDeparture.remaining);
-      capacityEl.textContent = Number.isFinite(remaining) ? `${remaining} seat${remaining === 1 ? "" : "s"} remaining` : "Capacity available";
-      quantity=Math.min(quantity,Math.max(1,remaining));
-      qtyValue.textContent=String(quantity);
-      qtyMinus.disabled=busy||quantity<=1; qtyPlus.disabled=busy||quantity>=remaining;
-      const unitPrice = Number(selectedDeparture.price);
-      continueBtn.disabled=busy||!connected||!loaded||!Number.isFinite(unitPrice)||unitPrice<0||remaining<quantity||selectedDeparture.sold||!Object.values(selectedDeparture.pickups||{}).some(p=>p?.id&&p.label&&p.time);
-      selectedTotalText.textContent = Number.isFinite(unitPrice) ? money(unitPrice * quantity) : "—";
+      if(choices.length===1)selectedDepartureId=choices[0].id;
+      selectedDeparture=choices.find(d=>d.id===selectedDepartureId)||null;
+      const max=selectedDeparture&&usable(selectedDeparture)?selectedDeparture.remaining:day.remaining;
+      quantity=Math.min(quantity,Math.max(1,max));
+      qtyValue.textContent=String(quantity);qtyMinus.disabled=busy||quantity<=1;qtyPlus.disabled=busy||quantity>=max;
+      const selectedDate=new Date(`${selectedDateKey}T12:00:00`);
+      selectedDateText.textContent=selectedDate.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+      selectedTimeText.textContent=selectedDeparture?.time||"Choose departure";
+      if(choices.length>1){
+        const options=choices.map(d=>[d.id,`${d.time} • ${money(d.price)}${!usable(d)?' • SOLD':d.remaining<quantity?' • Insufficient seats':''}`,!usable(d)||d.remaining<quantity]);
+        const signature=JSON.stringify(options);
+        if(departureChoice.dataset.signature!==signature){
+          departureChoice.replaceChildren(new Option("Choose time",""));
+          for(const [id,label,disabled] of options){const option=new Option(label,id);option.disabled=disabled;departureChoice.add(option);}
+          departureChoice.dataset.signature=signature;
+        }
+        departureChoice.value=selectedDepartureId;departureChoice.disabled=busy||!connected||!loaded;
+      }
+      const unitPrice=selectedDeparture?.price;
+      priceEl.textContent=selectedDeparture?`From ${money(unitPrice)}`:`From ${money(day.price)}`;
+      capacityEl.textContent=selectedDeparture?`${selectedDeparture.remaining} seat${selectedDeparture.remaining===1?'':'s'} remaining`:"Choose a departure for live capacity";
+      continueBtn.disabled=busy||!connected||!loaded||!selectedDeparture||!usable(selectedDeparture)||selectedDeparture.remaining<quantity;
+      selectedTotalText.textContent=Number.isFinite(unitPrice)?money(unitPrice*quantity):"—";
     }
-
-    function selectDate(key) {
-      if(busy)return; const departure = availability.get(key); if (!departure || key < earliestBookableDateKey() || departure.sold || Number(departure.remaining) <= 0) return;
-      selectedDateKey = key; selectedDeparture = departure; quantity = Math.min(quantity, Math.max(1, Number(departure.remaining) || 1));
-      renderCalendar(); renderSelection();
+    departureChoice.addEventListener("change",()=>{if(busy)return;selectedDepartureId=departureChoice.value;renderSelection();});
+    function selectDate(key){
+      if(busy)return;const day=availability.get(key);if(!day||key<earliestBookableDateKey()||day.sold||day.remaining<=0)return;
+      if(selectedDateKey!==key)selectedDepartureId="";
+      selectedDateKey=key;renderCalendar();renderSelection();
     }
 
     function renderCalendar() {
@@ -1239,7 +1256,7 @@ html, body {
         if (departure && !past && !departure.sold && Number(departure.remaining) > 0) {
           const button=document.createElement("button"); button.type="button"; button.className="calendar-day is-available";
           if (key===selectedDateKey) button.classList.add("is-selected");
-          button.innerHTML=`${day}<span class="calendar-day-price">${departure.price != null ? money(departure.price) : "Available"}</span>`;
+          button.innerHTML=`${day}<span class="calendar-day-price">${departure.price != null ? (departure.choices.filter(usable).some(d=>d.price!==departure.price)?"From ":"")+money(departure.price) : "Available"}</span>`;
           button.setAttribute("aria-label",`Select ${key}`); button.addEventListener("click",()=>selectDate(key)); grid.appendChild(button);
         } else {
           const cell=document.createElement("span"); cell.className="calendar-day";
@@ -1254,28 +1271,36 @@ html, body {
     prev?.addEventListener("click",()=>{ const candidate=new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()-1,1); if(candidate<currentMonth)return; visibleMonth=candidate; renderCalendar(); });
     next?.addEventListener("click",()=>{ visibleMonth=new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()+1,1); renderCalendar(); });
     qtyMinus?.addEventListener("click",()=>{ if(busy)return; quantity=Math.max(1,quantity-1); renderSelection(); });
-    qtyPlus?.addEventListener("click",()=>{ if(busy)return; const max=selectedDeparture&&Number.isFinite(Number(selectedDeparture.remaining))?Math.max(1,Number(selectedDeparture.remaining)):12; quantity=Math.min(max,quantity+1); renderSelection(); });
+    qtyPlus?.addEventListener("click",()=>{ if(busy)return; const max=selectedDeparture&&usable(selectedDeparture)?Math.max(1,selectedDeparture.remaining):availability.get(selectedDateKey)?.remaining||12; quantity=Math.min(max,quantity+1); renderSelection(); });
 
     function setAvailability(departures) {
       availability.clear();
-      (Array.isArray(departures)?departures:[]).forEach((departure)=>{
-        if(!departure||!departure.date)return;
-        if(String(departure.date) < earliestBookableDateKey())return;
-        const capacity=Math.max(0,Number(departure.capacity)||0); const booked=Math.max(0,Number(departure.booked)||0);
-        availability.set(String(departure.date),{...departure,remaining:Math.max(0,capacity-booked-heldSeats(departure.holds,serverNow()))});
-      });
-      if(selectedDateKey&&(!availability.has(selectedDateKey)||selectedDateKey<earliestBookableDateKey()||availability.get(selectedDateKey).sold||Number(availability.get(selectedDateKey).remaining)<=0)){selectedDateKey="";selectedDeparture=null;}
-      if (selectedDateKey) selectedDeparture = availability.get(selectedDateKey) || null;
-      const firstAvailableKey=[...availability.entries()].filter(([k,d])=>k>=earliestBookableDateKey()&&!d.sold&&Number(d.remaining)>0).map(([k])=>k).sort()[0];
-      if(firstAvailableKey){const firstDate=new Date(`${firstAvailableKey}T12:00:00`); const firstMonth=new Date(firstDate.getFullYear(),firstDate.getMonth(),1); if(firstLoad)visibleMonth=firstMonth<currentMonth?new Date(currentMonth):firstMonth; statusEl.textContent=notice||"Choose an available date to continue.";}
-      else {if(firstLoad)visibleMonth=new Date(currentMonth); selectedDateKey="";selectedDeparture=null; statusEl.textContent=notice||"No departures are currently available.";}
-      firstLoad=false;
-      renderCalendar(); renderSelection();
+      for(const departure of Array.isArray(departures)?departures:[]){
+        if(!departure?.date||departure.date<earliestBookableDateKey()||departure.date==="2099-12-31")continue;
+        const id=departure.id||departure.date;
+        if(id!==departure.date&&!new RegExp('^'+departure.date+'_[a-f0-9]{32}$').test(id))continue;
+        const capacity=Math.max(0,Number(departure.capacity)||0),booked=Math.max(0,Number(departure.booked)||0);
+        const choice={...departure,id,price:departure.price==null?NaN:Number(departure.price),remaining:Math.max(0,capacity-booked-heldSeats(departure.holds,serverNow()))};
+        if(!availability.has(departure.date))availability.set(departure.date,{choices:[]});
+        availability.get(departure.date).choices.push(choice);
+      }
+      for(const day of availability.values()){
+        day.choices.sort((a,b)=>String(a.time).localeCompare(String(b.time))||a.id.localeCompare(b.id));
+        const open=day.choices.filter(usable);
+        day.remaining=Math.max(0,...open.map(d=>d.remaining));day.sold=!open.length;
+        day.price=open.length?Math.min(...open.map(d=>d.price)):null;
+      }
+      if(selectedDateKey&&(!availability.has(selectedDateKey)||availability.get(selectedDateKey).sold)){selectedDateKey="";selectedDepartureId="";selectedDeparture=null;}
+      if(selectedDateKey&&!availability.get(selectedDateKey).choices.some(d=>d.id===selectedDepartureId&&usable(d)))selectedDepartureId="";
+      const firstAvailableKey=[...availability.entries()].filter(([k,d])=>!d.sold).map(([k])=>k).sort()[0];
+      if(firstAvailableKey){const firstDate=new Date(`${firstAvailableKey}T12:00:00`);const firstMonth=new Date(firstDate.getFullYear(),firstDate.getMonth(),1);if(firstLoad)visibleMonth=firstMonth<currentMonth?new Date(currentMonth):firstMonth;statusEl.textContent=notice||"Choose an available date to continue.";}
+      else{if(firstLoad)visibleMonth=new Date(currentMonth);selectedDateKey="";selectedDepartureId="";selectedDeparture=null;statusEl.textContent=notice||"No departures are currently available.";}
+      firstLoad=false;renderCalendar();renderSelection();
     }
 
     function refreshAvailability(force=false){
-      const rows=Object.entries(rawDepartures).map(([date,d])=>({...d,date,price:d?.price==null?NaN:Number(d.price),sold:d?.sold===true}));
-      const signature=JSON.stringify(rows.map(d=>[d.date,d.price,d.time,d.capacity,d.booked,d.sold,d.pickups,heldSeats(d.holds,serverNow())]))+earliestBookableDateKey();
+      const rows=Object.entries(rawDepartures).map(([id,d])=>({...d,id,date:d?.date||id,price:d?.price==null?NaN:Number(d.price),sold:d?.sold===true}));
+      const signature=JSON.stringify(rows.map(d=>[d.id,d.date,d.price,d.time,d.capacity,d.booked,d.sold,d.pickups,heldSeats(d.holds,serverNow())]))+earliestBookableDateKey();
       if(force||signature!==lastSignature){lastSignature=signature;setAvailability(rows);if(!connected&&loaded)statusEl.textContent="Connection lost. Reconnecting…";}
     }
     function connectFirebaseTour(){
@@ -1287,11 +1312,11 @@ html, body {
     }
     continueBtn.addEventListener("click",async()=>{
       if(continueBtn.disabled||busy)return;
-      const date=selectedDateKey, count=quantity, expectedPrice=Math.round(selectedDeparture.price*100), sessionId=crypto.randomUUID();
+      const date=selectedDateKey, departureId=selectedDeparture.id, expectedTime=selectedDeparture.time, count=quantity, expectedPrice=Math.round(selectedDeparture.price*100), sessionId=crypto.randomUUID();
       busy=true;notice="";renderSelection();continueBtn.textContent="Reserving seats…";
       try{
-        await reservation({action:"create",tourId:TOUR_ID,date,sessionId,quantity:count,expectedPrice});
-        location.assign("booking.html?"+new URLSearchParams({tourId:TOUR_ID,date,sessionId}));
+        await reservation({action:"create",tourId:TOUR_ID,date,departureId,sessionId,quantity:count,expectedPrice,expectedTime});
+        location.assign("booking.html?"+new URLSearchParams({tourId:TOUR_ID,date,departureId,sessionId}));
       }catch(err){notice=err.message||"Unable to reserve seats. Please try again.";statusEl.textContent=notice;busy=false;continueBtn.textContent="Continue to booking";renderSelection();}
     });
     window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
