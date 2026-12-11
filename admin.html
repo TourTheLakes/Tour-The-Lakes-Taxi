@@ -636,13 +636,6 @@
             </details>
             <div id="bookingsMsg" class="admin-msg">Loading…</div>
             <div id="bookingsList" class="admin-list" style="margin-top:16px;"></div>
-            <div style="margin-top:40px;padding-top:24px;border-top:1px solid var(--line);">
-              <div class="eyebrow">Temporary test records</div>
-              <h2 class="admin-section-title">Sandbox bookings</h2>
-              <p class="admin-lead">Simulated SumUp payments only. These records are read-only and separate from genuine bookings.</p>
-              <div id="sandboxBookingsMsg" class="admin-msg">Loading sandbox bookings…</div>
-              <div id="sandboxBookingsList" class="admin-list" style="margin-top:16px;"></div>
-            </div>
           </div>
         </div>
       </section>
@@ -1175,17 +1168,9 @@
         }info.append(details);
       }
 
-      const sandboxMsgEl = document.getElementById("sandboxBookingsMsg");
-      const sandboxListEl = document.getElementById("sandboxBookingsList");
-      function setSandboxMsg(text, tone) {
-        if (!sandboxMsgEl) return;
-        sandboxMsgEl.classList.toggle("bad", tone === "bad");
-        sandboxMsgEl.textContent = String(text || "");
-      }
-
-      function renderBookings(root, sandbox = false) {
-        const list = sandbox ? sandboxListEl : bookingsListEl;
-        const message = sandbox ? setSandboxMsg : setBookingMsg;
+      function renderBookings(root) {
+        const list = bookingsListEl;
+        const message = setBookingMsg;
         if (!list) return;
         list.innerHTML = "";
         const rows = [];
@@ -1196,17 +1181,17 @@
           }
         }
         rows.sort((a,b) => String(a.booking.dateKey||"").localeCompare(String(b.booking.dateKey||"")) || String(a.booking.time||"").localeCompare(String(b.booking.time||"")) || Number(b.booking.createdAtMs||0)-Number(a.booking.createdAtMs||0));
-        message(rows.length ? `${rows.length} ${sandbox ? "sandbox " : ""}booking${rows.length === 1 ? "" : "s"}` : `No ${sandbox ? "sandbox " : ""}bookings yet.`);
+        message(rows.length ? `${rows.length} booking${rows.length === 1 ? "" : "s"}` : `No bookings yet.`);
 
         for (const item of rows) {
           const b = item.booking;
           const cancelled = String(b.bookingStatus || b.status || "active").toLowerCase() === "cancelled";
           const paid = String(b.paymentStatus || "outstanding").toLowerCase() === "paid";
           const sumup = String(b.paymentProvider || "").toLowerCase() === "sumup";
-          const readOnly = sandbox || b.sandbox === true || sumup || !!(b.checkoutId||b.transactionId||b.transactionCode) || String(b.reference||"").startsWith("TTL-LIVE-");
-          const website = !sandbox && b.sandbox===false && sumup && paid && b.bookingSource==="Website" && String(b.reference||"").startsWith("TTL-LIVE-") && !!b.checkoutId && !!b.transactionId && !!b.transactionCode;
+          const readOnly = b.sandbox === true || sumup || !!(b.checkoutId||b.transactionId||b.transactionCode) || String(b.reference||"").startsWith("TTL-LIVE-");
+          const website = b.sandbox===false && sumup && paid && b.bookingSource==="Website" && String(b.reference||"").startsWith("TTL-LIVE-") && !!b.checkoutId && !!b.transactionId && !!b.transactionCode;
           const viator = b.bookingSource === "Viator" && b.paymentProvider === "viator";
-          const sourceLabel = viator ? "VIATOR" : readOnly ? (sandbox ? "SANDBOX" : "WEBSITE / SUMUP") : "LEGACY • REVIEW REQUIRED";
+          const sourceLabel = viator ? "VIATOR" : readOnly ? "WEBSITE / SUMUP" : "LEGACY • REVIEW REQUIRED";
           const paymentLabel = viator ? "PAYMENT MANAGED BY VIATOR" : website ? "ORIGINAL PAYMENT RECEIVED" : paid ? "PAID" : "OUTSTANDING";
           const row = document.createElement("div");
           row.style.borderBottom = "1px solid var(--line)";
@@ -1234,11 +1219,11 @@
             details.textContent=[b.viatorChannel?"Channel: "+b.viatorChannel:"",b.viatorSupplierConfirmation?"Supplier confirmation: "+b.viatorSupplierConfirmation:"",b.additionalPassengers?"Additional passengers: "+b.additionalPassengers:""].filter(Boolean).join(" • ");
             info.append(details);
           }
-          if (sumup || sandbox) {
+          if (sumup) {
             const paymentInfo = document.createElement("div");
             paymentInfo.className = "admin-msg";
             paymentInfo.style.cssText = "margin-top:4px;overflow-wrap:anywhere";
-            paymentInfo.textContent = `${sandbox || b.sandbox === true ? "SANDBOX • " : ""}SumUp • Transaction: ${String(b.transactionCode || "—")}`;
+            paymentInfo.textContent = `SumUp • Transaction: ${String(b.transactionCode || "—")}`;
             info.append(paymentInfo);
           }
           if(website)websiteHistory(b,info);
@@ -1269,7 +1254,7 @@
             review.addEventListener("click",()=>reviewViator(item));actions.append(review);
           } else if (!cancelled) {
             const note=document.createElement("span");note.className="admin-msg";
-            note.textContent=readOnly?(sandbox||b.sandbox===true?"Test record — read only":"SumUp verified — read only"):"Legacy record — review required";actions.append(note);
+            note.textContent=readOnly?(b.sandbox===true?"Test record — read only":"SumUp verified — read only"):"Legacy record — review required";actions.append(note);
           }
 
           top.append(info, actions);
@@ -1279,7 +1264,6 @@
       }
 
       onValue(ref(db, "bookings"), (snap) => renderBookings(snap.val()), (err) => setBookingMsg(`Error loading bookings: ${err?.message || err}`, "bad"));
-      onValue(ref(db, "sandboxBookings"), (snap) => renderBookings(snap.val(), true), (err) => setSandboxMsg(`Error loading sandbox bookings: ${err?.message || err}`, "bad"));
     }
 
     function bootToursAndSchedule(user) {
