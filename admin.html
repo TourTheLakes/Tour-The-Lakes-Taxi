@@ -579,7 +579,7 @@
           <div class="admin-content">
             <div class="eyebrow">Customer records</div>
             <h1 class="admin-section-title">Bookings</h1>
-            <p class="admin-lead">Website bookings appear automatically. Enter accepted Viator bookings below. Viator payments and cancellations are managed externally.</p>
+            <p class="admin-lead">Website bookings appear automatically. Manage website bookings here and issue refunds separately in SumUp. Enter accepted Viator bookings below. Viator payments and cancellations are managed externally.</p>
             <details id="viatorEntry" style="border:1px solid var(--line);padding:20px;margin:24px 0;">
               <summary style="cursor:pointer;font-weight:700;color:var(--orange);">Add Viator booking</summary>
               <form id="viatorForm" class="admin-stack" style="margin-top:20px;">
@@ -603,6 +603,35 @@
                 <div class="admin-actions"><button id="vSave" class="admin-btn primary" type="submit">Add Viator booking</button><button id="vReset" class="admin-btn quiet" type="button">Clear form</button></div>
                 <div id="vMessage" class="admin-msg" role="status"></div>
                 <p class="admin-msg">No SumUp payment or automatic customer email will be generated. Website reservations take priority.</p>
+              </form>
+            </details>
+            <details id="websiteEntry" style="border:1px solid var(--line);padding:20px;margin:24px 0;" hidden>
+              <summary id="wHeading" style="cursor:pointer;font-weight:700;color:var(--orange);">Website booking</summary>
+              <form id="websiteForm" class="admin-stack" style="margin-top:20px;">
+                <div id="wSummary" class="admin-msg" style="white-space:pre-line;overflow-wrap:anywhere"></div>
+                <div id="wEditFields" class="admin-stack">
+                  <div class="field-group"><label class="field-label" for="wName">Lead passenger name</label><input id="wName" class="admin-field" maxlength="160"></div>
+                  <div class="field-group"><label class="field-label" for="wAdditional">Additional passenger names (optional)</label><textarea id="wAdditional" class="admin-field" maxlength="600" rows="2"></textarea></div>
+                  <div class="field-group"><label class="field-label" for="wEmail">Email (optional)</label><input id="wEmail" class="admin-field" type="email" maxlength="254"></div>
+                  <div class="field-group"><label class="field-label" for="wPhone">Telephone (optional)</label><input id="wPhone" class="admin-field" type="tel" maxlength="40"></div>
+                  <div class="field-group"><label class="field-label" for="wPickup">Pickup location and time</label><select id="wPickup" class="admin-field"></select></div>
+                </div>
+                <div id="wNoteFields" class="admin-stack">
+                  <div class="field-group"><label class="field-label" for="wCategory">Record category</label><select id="wCategory" class="admin-field"><option>General</option><option>Customer feedback</option><option>Complaint</option><option>Incident</option><option>Operational</option></select></div>
+                  <div class="field-group"><label class="field-label" for="wNote">Internal record</label><textarea id="wNote" class="admin-field" maxlength="2000" rows="4"></textarea></div>
+                  <p class="admin-msg">Internal records are dated and retained. Include only necessary personal or incident details.</p>
+                </div>
+                <div id="wRefundFields" class="admin-stack">
+                  <p class="admin-msg">Issue the refund yourself in SumUp first. This form records it only and does not change the booking or issue money.</p>
+                  <div class="field-group"><label class="field-label" for="wRefundAmount">Amount already refunded (£)</label><input id="wRefundAmount" class="admin-field" type="number" min="0.01" step="0.01"></div>
+                  <div class="field-group"><label class="field-label" for="wRefundDate">Date refund was issued</label><input id="wRefundDate" class="admin-field" type="date"></div>
+                  <div class="field-group"><label class="field-label" for="wRefundRef">SumUp refund reference (if available)</label><input id="wRefundRef" class="admin-field" maxlength="120"></div>
+                </div>
+                <div id="wReasonFields" class="field-group"><label class="field-label" for="wReason">Reason</label><textarea id="wReason" class="admin-field" maxlength="2000" rows="3"></textarea></div>
+                <label id="wConfirmField" class="field-label" style="display:flex;align-items:start;gap:10px;"><input id="wConfirm" type="checkbox"><span id="wConfirmText"></span></label>
+                <div class="admin-actions"><button id="wSave" class="admin-btn primary" type="submit">Save</button><button id="wClose" class="admin-btn quiet" type="button">Close</button></div>
+                <div id="wMessage" class="admin-msg" role="status"></div>
+                <p class="admin-msg">No payment, refund or additional customer email is initiated by these controls. Notify customers separately where needed.</p>
               </form>
             </details>
             <div id="bookingsMsg" class="admin-msg">Loading…</div>
@@ -1088,6 +1117,64 @@
         finally{submitting=false;$v("vSave").disabled=false;$v("vReset").disabled=false;}
       });
 
+      // Direct website booking administration. These actions never invoke the payment API.
+      let websiteSelection=null,websiteBusy=false;
+      const wForm=$v("websiteForm"),wEntry=$v("websiteEntry");
+      const wMsg=(s,bad=false)=>{$v("wMessage").textContent=s;$v("wMessage").classList.toggle("bad",bad);};
+      const websiteVersion=b=>b.updatedAt??b.createdAtMs??b.createdAt;
+      const ukDate=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`;};
+      function websiteUpcoming(b){const today=ukDate(),clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());return b.dateKey>today||(b.dateKey===today&&b.time>clock);}
+      function closeWebsite(){if(websiteBusy)return;websiteSelection=null;wEntry.open=false;wEntry.hidden=true;wForm.reset();wMsg("");}
+      $v("wClose").addEventListener("click",closeWebsite);
+      function openWebsite(item,action){
+        if(websiteBusy)return;
+        const b=item.booking;websiteSelection={item,action};wForm.reset();wMsg("");
+        const modes={editWebsite:"Edit website booking",noteWebsite:"Add internal record",recordWebsiteRefund:"Record manually issued refund",cancelWebsite:"Cancel website booking"};
+        $v("wHeading").textContent=modes[action];$v("wSave").textContent=modes[action];
+        const paid=Math.round(Number(b.total)*100),refunded=Number(b.manualRefundPence||0);
+        $v("wSummary").textContent=`${b.name} • ${b.tourTitle} • ${niceDate(b.dateKey)} • ${b.time} • ${b.qty} passenger(s)\nBooking reference: ${b.reference}\nSumUp transaction: ${b.transactionCode}\nOriginal payment: ${money(b.total)} • Recorded refunds: ${money(refunded/100)} • Remaining after recorded refunds: ${money((paid-refunded)/100)}`;
+        const edit=action==="editWebsite",note=action==="noteWebsite",refund=action==="recordWebsiteRefund",cancel=action==="cancelWebsite";
+        for(const [id,visible] of Object.entries({wEditFields:edit,wNoteFields:note,wRefundFields:refund,wReasonFields:refund||cancel,wConfirmField:refund||cancel})){
+          const el=$v(id);el.style.display=visible?"":"none";
+          for(const control of el.querySelectorAll("input,select,textarea"))control.disabled=!visible;
+        }
+        $v("wName").required=edit;$v("wNote").required=note;$v("wRefundAmount").required=refund;$v("wRefundDate").required=refund;$v("wReason").required=refund||cancel;$v("wConfirm").required=refund||cancel;
+        if(edit){
+          $v("wName").value=b.name||"";$v("wAdditional").value=b.additionalPassengers||"";$v("wEmail").value=b.email||"";$v("wPhone").value=b.phone||"";
+          const select=$v("wPickup");select.replaceChildren();const original=new Option(`${b.pickupLabel||b.pickupId} • ${b.pickupTime} (current)`,b.pickupId);original.dataset.time=b.pickupTime;select.add(original);
+          const departure=viatorTours[item.tourId]?.departures?.[b.dateKey];
+          if(b.bookingStatus!=="cancelled"&&websiteUpcoming(b)&&departure?.time===b.time){for(const p of Object.values(departure.pickups||{})){if(p?.id&&p.id!==b.pickupId&&p.label&&p.time){const o=new Option(`${p.label} • ${p.time}`,p.id);o.dataset.time=p.time;select.add(o);}}}
+          select.value=b.pickupId;select.disabled=select.options.length===1;
+        }
+        if(refund){$v("wRefundDate").value=ukDate();$v("wRefundDate").max=ukDate();$v("wRefundAmount").max=((paid-refunded)/100).toFixed(2);}
+        $v("wConfirmText").textContent=refund?"I have already issued this refund in SumUp. Record it without changing the booking.":"Cancel this booking and release its seats. I understand no refund will be issued.";
+        wEntry.hidden=false;wEntry.open=true;wEntry.scrollIntoView({behavior:"smooth",block:"start"});
+      }
+      wForm.addEventListener("submit",async event=>{
+        event.preventDefault();if(websiteBusy||!websiteSelection)return;
+        const {item,action}=websiteSelection,b=item.booking;
+        const data={action,tourId:item.tourId,date:b.dateKey,bookingId:item.bookingId,expectedUpdatedAt:websiteVersion(b)};
+        if(action==="editWebsite")Object.assign(data,{name:$v("wName").value,additionalPassengers:$v("wAdditional").value,email:$v("wEmail").value,phone:$v("wPhone").value,pickupId:$v("wPickup").value,expectedPickupTime:$v("wPickup").selectedOptions[0]?.dataset.time||""});
+        else if(action==="noteWebsite")Object.assign(data,{category:$v("wCategory").value,note:$v("wNote").value});
+        else if(action==="recordWebsiteRefund")Object.assign(data,{refundPence:Math.round(Number($v("wRefundAmount").value)*100),refundDate:$v("wRefundDate").value,refundReference:$v("wRefundRef").value,reason:$v("wReason").value,refundIssued:$v("wConfirm").checked});
+        else Object.assign(data,{reason:$v("wReason").value,cancelConfirmed:$v("wConfirm").checked});
+        if(!confirm(action==="cancelWebsite"?"Cancel this booking and release its seats without a refund?":action==="recordWebsiteRefund"?`Record ${money(data.refundPence/100)} already refunded in SumUp? No money will be sent.`:"Save this booking record?"))return;
+        websiteBusy=true;$v("wSave").disabled=true;$v("wClose").disabled=true;
+        try{const result=(await adminBookingCall(data)).data;websiteBusy=false;closeWebsite();setBookingMsg(action==="cancelWebsite"?`Cancellation recorded. ${result.seatsReleased||0} seat(s) released. No refund issued.`:"Website booking record saved.","ok");}
+        catch(error){wMsg("Save not confirmed: "+(error?.message||error)+". Reopen the booking before retrying if its state is uncertain.",true);}
+        finally{websiteBusy=false;$v("wSave").disabled=false;$v("wClose").disabled=false;}
+      });
+      function websiteHistory(b,info){
+        const paid=Math.round(Number(b.total)*100),refunded=Number(b.manualRefundPence||0),summary=document.createElement("div");summary.className="admin-msg";
+        summary.textContent=`Original payment: ${money(b.total)} • Manually recorded refunds: ${money(refunded/100)} • ${refunded===0?"No refunds recorded":refunded===paid?"Full refund recorded":"Partial refund recorded"}${b.additionalPassengers?" • Additional passengers: "+b.additionalPassengers:""}`;info.append(summary);
+        const events=Object.values(b.adminHistory||{}).sort((a,b)=>Number(b.at)-Number(a.at));if(!events.length)return;
+        const details=document.createElement("details"),heading=document.createElement("summary");heading.textContent=`Administrative history (${events.length})`;heading.style.cursor="pointer";details.style.marginTop="12px";details.append(heading);
+        for(const e of events){const line=document.createElement("div");line.className="admin-msg";line.style.cssText="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere";
+          const type={editWebsite:"Booking amended",noteWebsite:e.category||"Internal record",recordWebsiteRefund:`Manual refund recorded: ${money(e.refundPence/100)} on ${e.refundDate||""}`,cancelWebsite:`Booking cancelled • ${e.seatsReleased||0} seats released`}[e.action]||"Administrative record";
+          line.textContent=[type,Number.isFinite(e.at)?new Date(e.at).toLocaleString("en-GB",{timeZone:"Europe/London"}):"",e.actor,e.changedFields?"Changed: "+e.changedFields:"",e.previousPickup?`${e.previousPickup} ${e.previousPickupTime} → ${e.newPickup} ${e.newPickupTime}`:"",e.note,e.reason,e.refundReference?"Refund reference: "+e.refundReference:""].filter(Boolean).join(" • ");details.append(line);
+        }info.append(details);
+      }
+
       const sandboxMsgEl = document.getElementById("sandboxBookingsMsg");
       const sandboxListEl = document.getElementById("sandboxBookingsList");
       function setSandboxMsg(text, tone) {
@@ -1117,9 +1204,10 @@
           const paid = String(b.paymentStatus || "outstanding").toLowerCase() === "paid";
           const sumup = String(b.paymentProvider || "").toLowerCase() === "sumup";
           const readOnly = sandbox || b.sandbox === true || sumup || !!(b.checkoutId||b.transactionId||b.transactionCode) || String(b.reference||"").startsWith("TTL-LIVE-");
+          const website = !sandbox && b.sandbox===false && sumup && paid && b.bookingSource==="Website" && String(b.reference||"").startsWith("TTL-LIVE-") && !!b.checkoutId && !!b.transactionId && !!b.transactionCode;
           const viator = b.bookingSource === "Viator" && b.paymentProvider === "viator";
           const sourceLabel = viator ? "VIATOR" : readOnly ? (sandbox ? "SANDBOX" : "WEBSITE / SUMUP") : "LEGACY • REVIEW REQUIRED";
-          const paymentLabel = viator ? "PAYMENT MANAGED BY VIATOR" : paid ? "PAID" : "OUTSTANDING";
+          const paymentLabel = viator ? "PAYMENT MANAGED BY VIATOR" : website ? "ORIGINAL PAYMENT RECEIVED" : paid ? "PAID" : "OUTSTANDING";
           const row = document.createElement("div");
           row.style.borderBottom = "1px solid var(--line)";
           row.style.padding = "20px 0";
@@ -1153,6 +1241,7 @@
             paymentInfo.textContent = `${sandbox || b.sandbox === true ? "SANDBOX • " : ""}SumUp • Transaction: ${String(b.transactionCode || "—")}`;
             info.append(paymentInfo);
           }
+          if(website)websiteHistory(b,info);
           info.style.overflowWrap = "anywhere";
 
           const actions = document.createElement("div");
@@ -1161,7 +1250,12 @@
           actions.style.gap = "8px";
           actions.style.justifyContent = "flex-end";
 
-          if (!cancelled && !readOnly && viator) {
+          if(website){
+            const addAction=(label,action,primary=false)=>{const button=document.createElement("button");button.type="button";button.className="admin-btn "+(primary?"primary":"quiet");button.textContent=label;button.addEventListener("click",()=>openWebsite(item,action));actions.append(button);};
+            addAction("Edit website booking","editWebsite",true);addAction("Add internal record","noteWebsite");
+            if(Number(b.manualRefundPence||0)<Math.round(Number(b.total)*100))addAction("Record manual refund","recordWebsiteRefund");
+            if(!cancelled&&websiteUpcoming(b))addAction("Cancel booking","cancelWebsite");
+          } else if (!cancelled && !readOnly && viator) {
             const edit=document.createElement("button");edit.type="button";edit.className="admin-btn primary";edit.textContent="Edit Viator booking";edit.addEventListener("click",()=>reviewViator(item,true));actions.append(edit);
             const cancel=document.createElement("button");cancel.type="button";cancel.className="admin-btn quiet";cancel.textContent="Record Viator cancellation";
             cancel.addEventListener("click",async()=>{
