@@ -1267,7 +1267,7 @@
       let currentBookingView="website", latestBookingRoot=null, lastBookingGrouping="";
       let bookingDataLoaded=false;
       const bookingViewButtons=Array.from(document.querySelectorAll("[data-booking-view]"));
-      const viewHelp={website:"Website bookings appear automatically. Refunds are issued separately in SumUp.",viator:"Manually enter accepted Viator or Tripadvisor bookings. Payments and cancellations are managed externally.",archive:"Completed and cancelled bookings are grouped here automatically. The proposed deletion date is 365 days after scheduled completion or cancellation. Automated deletion is not yet enabled."};
+      const viewHelp={website:"Website bookings appear automatically. Refunds are issued separately in SumUp.",viator:"Manually enter accepted Viator or Tripadvisor bookings. Payments and cancellations are managed externally.",archive:"Completed and cancelled bookings are grouped here automatically. Customer booking data is automatically deleted 365 days after scheduled tour completion or cancellation, subject to applicable retention safeguards."};
       function chooseBookingView(view){
         if(!Object.hasOwn(viewHelp,view)||submitting||websiteBusy)return;
         if(currentBookingView!==view){resetViator();closeWebsite();}
@@ -1337,7 +1337,7 @@
             const retention=document.createElement("div");retention.className="admin-msg";
             retention.style.marginTop="8px";
             const life=item.lifecycle;
-            retention.textContent=`${life.reason.toUpperCase()} • Archived: ${formatRetention(life.at)} • Proposed deletion: ${formatRetention(life.due)}${life.due!==null&&life.due<=now?" (due; deletion not enabled)":""}`;
+            retention.textContent=`${life.reason.toUpperCase()} • Archived: ${formatRetention(life.at)} • Scheduled deletion: ${formatRetention(life.due)}${life.due!==null&&life.due<=now?" (due; awaiting automated deletion or retention review)":""}`;
             info.append(retention);
           }
           if(viator){
