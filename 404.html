@@ -7,66 +7,110 @@
   <meta name="robots" content="noindex, follow" />
   <link rel="icon" type="image/png" href="/images/TTLFAVIcon.png" />
   <link rel="apple-touch-icon" href="/images/TTLFAVIcon.png" />
-
   <style>
-    html, body {
+html, body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
       margin: 0;
       padding: 0;
       min-height: 100%;
-      background-color: transparent;
+      background-color: #f3ead8;
       overflow-x: hidden;
     }
-
-    html { background-color: #2b2b2b; }
 
     body {
       position: relative;
       isolation: isolate;
-      padding-top: 172px;
-      color: rgba(255,255,255,0.92);
+      padding-top: 0;
     }
 
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      background-color: #2b2b2b;
-      background-image: url("/images/web-paper-bg.webp");
-      background-size: cover;
-      background-position: center center;
-      background-repeat: no-repeat;
-      pointer-events: none;
+    *, *::before, *::after {
+      box-sizing: border-box;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
+    @media screen and (min-width: 1024px) {
+      body {
+        padding-top: 0;
+      }
 
-    .site-header {
-      width: 100%;
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 1000;
-      background-color: #2b2b2b;
-      background-image:
-        linear-gradient(rgba(0, 0, 0, 0.20), rgba(0, 0, 0, 0.20)),
-        url("/images/web-paper-5.webp");
-      background-size: cover;
-      background-position: center top;
-      background-repeat: no-repeat;
-      color: rgba(255,255,255,0.92);
-      border-bottom: 2px solid #b86b2a;
+      .site-header {
+        width: 100%;
+        position: relative;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1000;
+        transform: translateY(0);
+        transition: transform 0.22s ease;
+        will-change: transform;
+        background-color: #2b2b2b;
+        background-image:
+          linear-gradient(rgba(0, 0, 0, 0.20), rgba(0, 0, 0, 0.20)),
+          url("/images/web-paper-5.webp");
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        color: rgba(255,255,255,0.92);
+        border-bottom: 2px solid #b86b2a;
+      }
+
+      .site-header.header-scroll-fixed {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        transform: translateY(-100%);
+      }
+
+      .site-header.header-scroll-fixed.header-scroll-initializing {
+        transition: none;
+      }
+
+      .site-header.header-scroll-fixed.header-scroll-reveal {
+        transform: translateY(0);
+      }
+
+      .header-scroll-placeholder {
+        display: none;
+        width: 100%;
+      }
+
+      .header-scroll-placeholder.is-active {
+        display: block;
+      }
+    }
+
+    @media screen and (max-width: 1023px) {
+      /* Keep one document scroll area and avoid fixed viewport layers on mobile. */
+      html, body {
+        overflow-x: clip;
+      }
+
+      .site-header {
+        width: 100%;
+        position: sticky;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1000;
+        background-color: #2b2b2b;
+        background-image:
+          linear-gradient(rgba(0, 0, 0, 0.20), rgba(0, 0, 0, 0.20)),
+          url("/images/web-paper-5.webp");
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        color: rgba(255,255,255,0.92);
+        border-bottom: 2px solid #b86b2a;
+      }
     }
 
     .header-inner {
-      min-height: 170px;
-      display: flex;
-      align-items: end;
-      justify-content: center;
-      padding: 18px 16px 26px;
-    }
+  min-height: 170px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 18px 16px 26px;
+}
 
     .header-brand {
       display: flex;
@@ -78,135 +122,475 @@
     }
 
     .header-home-link {
-      display: block;
-      color: inherit;
-      text-decoration: none;
-    }
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
 
     .header-logo {
-      width: 62px;
-      height: 62px;
-      object-fit: contain;
-      margin: 0 auto 10px;
-    }
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  margin: 0 auto 10px;
+}
 
     .header-established {
-      color: rgba(255,255,255,0.65);
-      font: 600 9px/1 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      letter-spacing: 1.6px;
-      text-transform: uppercase;
-      margin-bottom: 5px;
-    }
+  color: rgba(255,255,255,0.65);
+  font: 600 9px/1 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
 
     .brand {
+     color: rgba(255,255,255,0.92);
+     font: 600 clamp(21px, 3vw, 38px)/1 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+     letter-spacing: 0.2px;
+     white-space: nowrap;
+     }
+
+.brand-home-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mobile-header-title {
+  display: none;
+}
+
+@media screen and (min-width: 601px) {
+  .header-inner {
+    display: flex;
+    justify-content: center;
+    width: min(1180px, 100%);
+    margin: 0 auto;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+}
+
+    .header-inner {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-content: end;
+      align-items: end;
+    }
+    .header-brand { grid-column: 2; grid-row: 1; }
+    .header-return-link {
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: center;
+      align-self: end;
       color: rgba(255,255,255,0.92);
-      font-size: 24px;
-      font-weight: 650;
-      letter-spacing: -0.5px;
-      line-height: 1;
-    }
-
-    .error-main {
-      min-height: calc(100vh - 172px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 70px 24px;
-      text-align: center;
-    }
-
-    .error-content {
-      width: min(760px, 100%);
-    }
-
-    .error-code {
-      margin: 0 0 12px;
-      color: #b86b2a;
-      font-size: clamp(72px, 16vw, 150px);
-      font-weight: 700;
-      letter-spacing: -5px;
-      line-height: .85;
-    }
-
-    .error-title {
-      margin: 0;
-      color: rgba(255,255,255,0.94);
-      font-size: clamp(34px, 6vw, 58px);
-      font-weight: 620;
-      letter-spacing: -1.4px;
-      line-height: 1.04;
-    }
-
-    .error-rule {
-      width: 54px;
-      height: 2px;
-      margin: 26px auto;
-      background: #b86b2a;
-    }
-
-    .error-copy {
-      max-width: 600px;
-      margin: 0 auto;
-      color: rgba(255,255,255,0.68);
-      font-size: 17px;
-      line-height: 1.65;
-    }
-
-    .return-home {
-      display: inline-block;
-      margin-top: 34px;
-      padding: 13px 20px;
-      color: rgba(255,255,255,0.94);
+      font: 600 12px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      letter-spacing: 0.8px;
       text-decoration: none;
-      font-size: 13px;
-      font-weight: 750;
-      letter-spacing: .7px;
-      text-transform: uppercase;
-      background: rgba(184,107,42,0.12);
-      border-bottom: 2px solid #b86b2a;
+      padding: 12px 0;
+      margin-bottom: -12px;
+      white-space: nowrap;
+    }
+    .header-return-link:hover, .header-return-link:focus-visible { color: #b86b2a; }
+
+        img {
+      width: 100%;
+      display: block;
     }
 
-    .return-home:hover,
-    .return-home:focus-visible {
-      background: rgba(184,107,42,0.24);
-      outline: none;
+    .site-footer {
+      width: 100%;
+      margin-top: 64px;
+      border-top: 2px solid #b86b2a;
+      background-color: #2b2b2b;
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.20), rgba(0, 0, 0, 0.20)),
+        url("/images/web-paper-5.webp");
+      background-size: cover;
+      background-position: center top;
+      background-repeat: no-repeat;
     }
 
-    @media (max-width: 600px) {
-      body { padding-top: 172px; }
-      .error-main {
-        min-height: calc(100vh - 172px);
-        padding: 52px 20px;
+    .footer-inner {
+      min-height: 150px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr 1.35fr;
+      gap: 36px;
+      align-items: center;
+      padding: 28px 0;
+    }
+
+    .footer-block {
+      min-width: 0;
+    }
+
+    .footer-title {
+      margin: 0 0 9px;
+      color: #b86b2a;
+      font: 600 16px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+
+    .footer-text,
+    .footer-link {
+      color: rgba(255,255,255,0.68);
+      font: 500 14px/1.55 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      letter-spacing: 0.1px;
+    }
+
+    .footer-link {
+      display: block;
+      color: rgba(255,255,255,0.78);
+      text-decoration: none;
+    }
+
+    .footer-link:hover,
+    .footer-link:focus-visible {
+      color: #b86b2a;
+    }
+
+    .footer-copyright {
+      color: rgba(255,255,255,0.48);
+      font: 400 13px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+
+    @media screen and (min-width: 601px) and (max-width: 1023px) {
+      .footer-inner {
+        width: min(940px, calc(100% - 56px));
+        gap: 24px;
       }
-      .error-code { letter-spacing: -3px; }
-      .error-copy { font-size: 16px; }
     }
-  </style>
-</head>
 
+    @media screen and (max-width: 600px) {
+  .brand-home-link {
+    display: none;
+  }
+
+  .site-header {
+    height: 106px;
+    background-color: #2b2b2b;
+    background-image:
+      linear-gradient(rgba(0, 0, 0, 0.20), rgba(0, 0, 0, 0.20)),
+      url("/images/web-paper-5.webp");
+    border-bottom: 2px solid #b86b2a;
+  }
+
+  .header-inner {
+    min-height: 104px;
+    height: 104px;
+    width: 100%;
+    padding: 8px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-content: center;
+    align-items: end;
+    justify-content: center;
+  }
+
+  .header-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .header-home-link {
+    display: flex;
+    justify-content: center;
+  }
+
+  .header-logo {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+  }
+
+  .header-established {
+    display: block;
+    margin: 3px 0 7px;
+    text-align: center;
+    color: rgba(255,255,255,0.70);
+    font: 600 6px/1 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .mobile-header-title {
+    display: block;
+    min-width: 0;
+    padding: 0 8px;
+    color: rgba(255,255,255,0.92);
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 600 clamp(20px, 6.2vw, 27px)/1 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    letter-spacing: 0.2px;
+  }
+
+  .header-return-link { font-size: 11px; }
+  @media screen and (max-width: 360px) {
+    .mobile-header-title { font-size: 20px; }
+  }
+
+      .footer-inner {
+        width: calc(100% - 32px);
+        min-height: 0;
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding: 28px 0 32px;
+      }
+
+      .footer-title {
+        font-size: 15px;
+      }
+
+      .footer-text,
+      .footer-link {
+        font-size: 13px;
+      }
+    }
+
+
+    /* ===== Six Lakes Splendour tour page ===== */
+
+    .tour-hero {
+      position: relative;
+      width: 100%;
+      height: clamp(120px, 14vw, 207px);
+      overflow: hidden;
+      background: #2b2b2b;
+    }
+
+    .tour-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+    }
+
+    .tour-hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(0,0,0,0.26) 0%,
+        rgba(0,0,0,0.08) 48%,
+        rgba(0,0,0,0.02) 100%
+      );
+      pointer-events: none;
+    }
+
+    .tour-hero-title-wrap {
+      position: absolute;
+      z-index: 2;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: min(500px, 42vw);
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 16px clamp(30px, 4vw, 64px) 16px clamp(24px, 4vw, 58px);
+      border-radius: 0 72px 72px 0;
+      background: rgba(43,43,43,0.50);
+      box-shadow: 0 14px 38px rgba(0,0,0,0.22);
+    }
+
+    .tour-hero-kicker {
+      margin: 0 0 5px;
+      color: #d9d2c4;
+      font: 600 9px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+    }
+
+    .tour-hero-title {
+      margin: 0;
+      color: rgba(255,255,255,0.96);
+      font: 600 clamp(28px, 3vw, 44px)/0.96 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      letter-spacing: 0.2px;
+    }
+
+    
+    /* The error page uses the shared legal-page shell and homepage photograph. */
+    body { display:flex; flex-direction:column; min-height:100vh; }
+    #page-content { flex:1 0 auto; display:flex; flex-direction:column; }
+    .tour-hero { height:clamp(180px, 19vw, 280px); flex-shrink:0; }
+    .tour-hero-title-wrap { width:min(640px,64vw); }
+    .tour-hero-title { line-height:1.06; }
+    .error-content { width:min(940px,calc(100% - 64px)); margin:auto; padding:58px 0 0; color:#2b2b2b; }
+    .error-content h2 { margin:0 0 20px; display:flex; align-items:center; gap:20px; color:#2b2b2b; font:600 clamp(25px,2.3vw,34px)/1.2 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; }
+    .error-content h2::after { content:""; flex:1 1 auto; height:1px; background:rgba(43,43,43,.42); }
+    .error-content p { max-width:720px; margin:0 0 26px; color:rgba(43,43,43,.88); font:500 17px/1.65 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; }
+    .return-home { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:12px 28px; border:1px solid #b86b2a; background:linear-gradient(rgba(0,0,0,.13),rgba(0,0,0,.13)),url("/images/web-paper-5.webp") center/cover; color:rgba(255,255,255,.94); font:700 14px/1.2 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; letter-spacing:.3px; text-decoration:none; }
+    .return-home:hover { color:#fff; background-color:#784019; background-blend-mode:multiply; }
+    a:focus-visible { outline:2px solid #b86b2a; outline-offset:3px; }
+    @media screen and (max-width:600px) {
+      .tour-hero { height:155px; }
+      .tour-hero-title-wrap { width:min(92vw,440px); min-height:78px; padding:12px 34px 12px 20px; border-radius:0 52px 52px 0; }
+      .tour-hero-kicker { font-size:8px; letter-spacing:1.3px; }
+      .tour-hero-title { font-size:clamp(24px,6.7vw,36px); }
+      .error-content { width:calc(100% - 32px); padding-top:32px; }
+      .error-content p { font-size:16px; }
+      .site-footer { margin-top:40px; }
+    }
+    @media screen and (max-width:380px) {
+      .header-return-link { font-size:10px; letter-spacing:0; justify-self:end; }
+      .mobile-header-title { font-size:20px; padding:0 3px; }
+    }
+</style>
+</head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <div class="header-brand">
-        <a class="header-home-link" href="/" aria-label="Tour The Lakes home">
-          <img class="header-logo" src="/images/TTL Vinyl Logo.png" alt="Tour The Lakes" />
-          <div class="header-established">Established 2023</div>
-          <div class="brand">Tour The Lakes</div>
-        </a>
+<header class="site-header">
+  <div class="header-inner">
+    <div class="header-brand">
+      <a href="/" class="header-home-link" aria-label="Return to homepage">
+        <img
+          class="header-logo"
+          src="/images/TTL%20Vinyl%20Logo.png"
+          alt="Tour The Lakes logo"
+          width="2048"
+          height="2048"
+          decoding="async"
+        />
+      </a>
+
+      <div class="header-established">EST. 2023</div>
+
+      <a href="/" class="brand brand-home-link" aria-label="Return to homepage">Tour The Lakes</a>
+      <a href="/" class="mobile-header-title" aria-label="Return to homepage">Tour The Lakes</a>
+
+    </div>
+
+    <a href="/" class="header-return-link" aria-label="Return to homepage">RETURN</a>
+  </div>
+
+</header>
+<main id="page-content">
+<section class="tour-hero legal-hero" aria-labelledby="tour-page-title">
+    <img src="/images/lake-district-tour-view-1200.webp" srcset="/images/lake-district-tour-view-1200.webp 1200w, /images/lake-district-tour-view-2400.webp 2400w" sizes="100vw" alt="" fetchpriority="high" decoding="async" width="1200" height="798" />
+    <div class="tour-hero-title-wrap">
+      <p class="tour-hero-kicker">404 | Tour The Lakes</p>
+      <h1 class="tour-hero-title" id="tour-page-title">Page not found</h1>
+    </div>
+  </section>
+  <section class="error-content" aria-labelledby="error-message">
+    <h2 id="error-message">Return to the Lakes</h2>
+    <p>The page you were looking for may have moved or may no longer be available. Visit our homepage to discover our Lake District tours.</p>
+    <a class="return-home" href="/">Return Home</a>
+  </section>
+</main>
+<footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-block">
+        <div class="footer-title">Tour The Lakes</div>
+        <div class="footer-text">Guided Lake District sightseeing tours from Windermere and Bowness.</div>
+        <div class="footer-copyright">© Tour The Lakes</div>
+      </div>
+
+      <div class="footer-block">
+        <div class="footer-title">Office Enquiries</div>
+        <div class="footer-text">Monday to Friday · 09:00 to 17:00</div>
+        <div class="footer-text">Please direct all enquiries through our website or by email.</div>
+      </div>
+
+      <div class="footer-block">
+        <div class="footer-title">Contact</div>
+        <a class="footer-link" href="mailto:info@tourthelakes.com">info@tourthelakes.com</a>
+        <a class="footer-link" href="https://www.tourthelakes.com/">www.tourthelakes.com</a>
+        <a class="footer-link" href="/terms.html" rel="nofollow">Terms &amp; Conditions</a>
+        <a class="footer-link" href="/privacy-policy.html" rel="nofollow">Privacy Policy</a>
       </div>
     </div>
-  </header>
+  </footer>
+<script>
+  const siteHeader = document.querySelector(".site-header");
+  const desktopHeaderBreakpoint = window.matchMedia("(min-width: 1024px)");
+  const headerScrollPlaceholder = document.createElement("div");
+  headerScrollPlaceholder.className = "header-scroll-placeholder";
+  headerScrollPlaceholder.setAttribute("aria-hidden", "true");
+  siteHeader?.insertAdjacentElement("afterend", headerScrollPlaceholder);
 
-  <main class="error-main">
-    <section class="error-content" aria-labelledby="error-title">
-      <p class="error-code">404</p>
-      <h1 class="error-title" id="error-title">This page could not be found</h1>
-      <div class="error-rule" aria-hidden="true"></div>
-      <p class="error-copy">
-        The page you were looking for may have moved or may no longer be available.
-      </p>
-      <a class="return-home" href="/">Return Home</a>
-    </section>
-  </main>
+  let headerDirectionAnchorY = Math.max(window.scrollY, 0);
+  let headerScrollTicking = false;
+  const headerDirectionThreshold = 8;
+
+  function setHeaderFixed(fixed) {
+    if (!siteHeader) return;
+
+    if (fixed) {
+      if (!siteHeader.classList.contains("header-scroll-fixed")) {
+        headerScrollPlaceholder.style.height = `${siteHeader.offsetHeight || 172}px`;
+        headerScrollPlaceholder.classList.add("is-active");
+
+        siteHeader.classList.add("header-scroll-initializing");
+        siteHeader.classList.add("header-scroll-fixed");
+
+        // First hand-off is deliberately instantaneous. At this threshold the
+        // in-flow header has already naturally left the viewport, so animating
+        // the switch to fixed positioning creates the one-off initial bounce.
+        void siteHeader.offsetHeight;
+        siteHeader.classList.remove("header-scroll-initializing");
+      }
+      return;
+    }
+
+    siteHeader.classList.remove("header-scroll-fixed", "header-scroll-reveal", "header-scroll-initializing");
+    headerScrollPlaceholder.classList.remove("is-active");
+    headerScrollPlaceholder.style.height = "";
+  }
+
+  function updateHeaderOnScroll() {
+    if (!siteHeader) return;
+
+    const currentScrollY = Math.max(window.scrollY, 0);
+    const headerHeight = headerScrollPlaceholder.classList.contains("is-active")
+      ? (parseFloat(headerScrollPlaceholder.style.height) || 172)
+      : (siteHeader.offsetHeight || 172);
+
+    if (currentScrollY <= headerHeight) {
+      setHeaderFixed(false);
+      headerDirectionAnchorY = currentScrollY;
+    } else {
+      setHeaderFixed(true);
+
+      const movement = currentScrollY - headerDirectionAnchorY;
+
+      if (movement >= headerDirectionThreshold) {
+        siteHeader.classList.remove("header-scroll-reveal");
+        headerDirectionAnchorY = currentScrollY;
+      } else if (movement <= -headerDirectionThreshold) {
+        siteHeader.classList.add("header-scroll-reveal");
+        headerDirectionAnchorY = currentScrollY;
+      }
+    }
+
+    headerScrollTicking = false;
+  }
+
+  window.addEventListener("scroll", () => {
+    if (!desktopHeaderBreakpoint.matches || headerScrollTicking) return;
+    headerScrollTicking = true;
+    window.requestAnimationFrame(updateHeaderOnScroll);
+  }, { passive: true });
+
+  desktopHeaderBreakpoint.addEventListener("change", (event) => {
+    if (!event.matches) {
+      setHeaderFixed(false);
+      headerScrollTicking = false;
+    } else {
+      headerDirectionAnchorY = Math.max(window.scrollY, 0);
+      updateHeaderOnScroll();
+    }
+  });
+
+</script>
 </body>
 </html>
