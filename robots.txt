@@ -1,5 +1,7 @@
 User-agent: *
+# Allow crawlers to read noindex, nofollow directives on non-public-search pages.
 Allow: /
-Disallow: /admin.html
+# Immutable checkout terms source; customer-facing terms are at /terms.html.
+Disallow: /terms-and-conditions.html
 
 Sitemap: https://www.tourthelakes.com/sitemap.xml
