@@ -698,11 +698,11 @@
                   <div class="field-group"><label class="field-label" for="wRefundDate">Date refund was issued</label><input id="wRefundDate" class="admin-field" type="date"></div>
                   <div class="field-group"><label class="field-label" for="wRefundRef">SumUp refund reference (if available)</label><input id="wRefundRef" class="admin-field" maxlength="120"></div>
                 </div>
-                <div id="wReasonFields" class="field-group"><label class="field-label" for="wReason">Reason</label><textarea id="wReason" class="admin-field" maxlength="2000" rows="3"></textarea></div>
+                <div id="wReasonFields" class="field-group"><label class="field-label" for="wReason">Reason to be included in the customer email</label><textarea id="wReason" class="admin-field" maxlength="2000" rows="3"></textarea></div>
                 <label id="wConfirmField" class="field-label" style="display:flex;align-items:start;gap:10px;"><input id="wConfirm" type="checkbox"><span id="wConfirmText"></span></label>
                 <div class="admin-actions"><button id="wSave" class="admin-btn primary" type="submit">Save</button><button id="wClose" class="admin-btn quiet" type="button">Close</button></div>
                 <div id="wMessage" class="admin-msg" role="status"></div>
-                <p class="admin-msg">No payment, refund or additional customer email is initiated by these controls. Notify customers separately where needed.</p>
+                <p class="admin-msg">These controls do not issue payments or refunds. Successful customer-facing amendments, cancellations and recorded refunds queue an email to the saved customer address. Internal notes are not emailed. Check the email address and customer-facing reason before saving.</p>
               </form>
             </details>
             <div id="bookingsMsg" class="admin-msg">Loading…</div>
@@ -1255,9 +1255,9 @@
         else if(action==="noteWebsite")Object.assign(data,{category:$v("wCategory").value,note:$v("wNote").value});
         else if(action==="recordWebsiteRefund")Object.assign(data,{refundPence:Math.round(Number($v("wRefundAmount").value)*100),refundDate:$v("wRefundDate").value,refundReference:$v("wRefundRef").value,reason:$v("wReason").value,refundIssued:$v("wConfirm").checked});
         else Object.assign(data,{reason:$v("wReason").value,cancelConfirmed:$v("wConfirm").checked});
-        if(!confirm(action==="cancelWebsite"?"Cancel this booking and release its seats without a refund?":action==="recordWebsiteRefund"?`Record ${money(data.refundPence/100)} already refunded in SumUp? No money will be sent.`:"Save this booking record?"))return;
+        if(!confirm(action==="cancelWebsite"?"Cancel this booking and release its seats without a refund? The cancellation reason will be included in the customer email.":action==="recordWebsiteRefund"?`Record ${money(data.refundPence/100)} already refunded in SumUp? The refund reason will be included in the customer email. No money will be sent.`:action==="editWebsite"?`Save this amendment? If the details change, an email will be queued to ${data.email.trim()||"no address (no email will be sent)"}. Verify the address before continuing.`:"Save this internal record?"))return;
         websiteBusy=true;$v("wSave").disabled=true;$v("wClose").disabled=true;
-        try{const result=(await adminBookingCall(data)).data;websiteBusy=false;closeWebsite();setBookingMsg(action==="cancelWebsite"?`Cancellation recorded. ${result.seatsReleased||0} seat(s) released. No refund issued.`:"Website booking record saved.","ok");}
+        try{const result=(await adminBookingCall(data)).data;websiteBusy=false;closeWebsite();const notice={queued:" Customer email queued.",already_queued:" Customer email already queued.",no_valid_email:" No customer email queued: no valid address.",no_customer_change:" No customer-facing change to email.",review_required:" Customer notification requires manual review."}[result.notificationStatus]||"";const base=result.unchanged?"No changes saved.":result.alreadyCancelled?"Booking was already cancelled.":action==="cancelWebsite"?`Cancellation recorded. ${result.seatsReleased||0} seat(s) released. No refund issued.`:"Website booking record saved.";setBookingMsg(base+notice,["no_valid_email","review_required"].includes(result.notificationStatus)?"bad":"ok");}
         catch(error){wMsg("Save not confirmed: "+(error?.message||error)+". Reopen the booking before retrying if its state is uncertain.",true);}
         finally{websiteBusy=false;$v("wSave").disabled=false;$v("wClose").disabled=false;}
       });
