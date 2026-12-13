@@ -110,6 +110,12 @@
     }
 
     .admin-nav button:last-child { border-right: 0; }
+    .booking-views { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:24px 0; }
+    .booking-views button { white-space:normal; min-width:0; min-height:54px; font-size:14px; line-height:1.4; }
+    .booking-views button[aria-pressed="true"] { border-color:var(--orange); color:var(--white); background:rgba(184,107,42,.16); }
+    .booking-views .booking-count { display:block; font-size:12px; font-weight:400; }
+    @media(max-width:540px){.booking-views{gap:4px}.booking-views button{padding:8px 4px;font-size:12px;}}
+
 
     .admin-nav button.is-active {
       color: var(--white);
@@ -608,8 +614,14 @@
           <div class="admin-content">
             <div class="eyebrow">Customer records</div>
             <h1 class="admin-section-title">Bookings</h1>
-            <p class="admin-lead">Website bookings appear automatically. Manage website bookings here and issue refunds separately in SumUp. Enter accepted Viator bookings below. Viator payments and cancellations are managed externally.</p>
-            <details id="viatorEntry" style="border:1px solid var(--line);padding:20px;margin:24px 0;">
+            <p class="admin-lead">Manage current website and Viator bookings separately. Completed and cancelled bookings appear in the archive.</p>
+            <div class="booking-views" role="group" aria-label="Booking categories">
+              <button type="button" class="admin-btn quiet" data-booking-view="website" aria-pressed="true">Website bookings<span class="booking-count" id="websiteCount">—</span></button>
+              <button type="button" class="admin-btn quiet" data-booking-view="viator" aria-pressed="false">Viator bookings<span class="booking-count" id="viatorCount">—</span></button>
+              <button type="button" class="admin-btn quiet" data-booking-view="archive" aria-pressed="false">Past &amp; cancelled<span class="booking-count" id="archiveCount">—</span></button>
+            </div>
+            <p id="bookingViewHelp" class="admin-msg">Website bookings appear automatically. Refunds are issued separately in SumUp.</p>
+            <details id="viatorEntry" hidden style="border:1px solid var(--line);padding:20px;margin:24px 0;">
               <summary style="cursor:pointer;font-weight:700;color:var(--orange);">Add Viator booking</summary>
               <form id="viatorForm" class="admin-stack" style="margin-top:20px;">
                 <div id="viatorReview" class="admin-msg" hidden></div>
@@ -665,6 +677,11 @@
             </details>
             <div id="bookingsMsg" class="admin-msg">Loading…</div>
             <div id="bookingsList" class="admin-list" style="margin-top:16px;"></div>
+            <div id="bookingReview" hidden style="margin-top:32px;">
+              <h2 style="font-size:20px;">Unclassified records</h2>
+              <p class="admin-msg">These records require review and are not included in the current website or Viator counts.</p>
+              <div id="bookingReviewList" class="admin-list"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -1223,11 +1240,51 @@
         }info.append(details);
       }
 
+      // Booking lifecycle: cancelled records take precedence; completion is the scheduled tour end.
+      const RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
+      const TOUR_HOURS = Object.freeze({"-P3ApAXZ9b6eS_ru-CSS":4,"-P3ArHAFv5y0stLzjk68":8,"-P3VBD4yGToF2opZvXbw":5});
+      const londonClock = new Intl.DateTimeFormat("en-GB", {timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+      function londonParts(ms){return Object.fromEntries(londonClock.formatToParts(new Date(ms)).filter(p=>p.type!=="literal").map(p=>[p.type,p.value]));}
+      function londonDate(ms){const p=londonParts(ms);return `${p.year}-${p.month}-${p.day}`;}
+      function validBookingDate(date){if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;const d=new Date(date+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===date;}
+      function scheduledEnd(tourId,b){
+        if(!TOUR_HOURS[tourId]||!validBookingDate(b.dateKey)||typeof b.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time))return null;
+        const desired=Date.parse(`${b.dateKey}T${b.time}:00Z`);
+        // UK time may be UTC or UTC+1. Reject missing or ambiguous DST hours rather than guessing.
+        const candidates=[desired,desired-3600000].filter(ms=>{const p=londonParts(ms);return `${p.year}-${p.month}-${p.day}`===b.dateKey&&`${p.hour}:${p.minute}`===b.time;});
+        return candidates.length===1?candidates[0]+TOUR_HOURS[tourId]*3600000:null;
+      }
+      function bookingLifecycle(tourId,b,now=Date.now()){
+        const cancelled=[b.bookingStatus,b.status].some(v=>String(v||"").toLowerCase()==="cancelled");
+        const viator=b.sandbox===false&&b.bookingSource==="Viator"&&b.paymentProvider==="viator"&&b.paymentStatus==="external"&&b.status==="confirmed"&&b.bookingStatus==="active";
+        const website=b.sandbox===false&&b.bookingSource==="Website"&&b.paymentProvider==="sumup"&&b.paymentStatus==="paid"&&b.status==="confirmed"&&b.bookingStatus==="active"&&String(b.reference||"").startsWith("TTL-LIVE-")&&!!b.checkoutId&&!!b.transactionId&&!!b.transactionCode;
+        const end=scheduledEnd(tourId,b);
+        if(cancelled){const at=Number.isSafeInteger(b.cancelledAt)&&b.cancelledAt>0&&b.cancelledAt<=now?b.cancelledAt:null;return {view:"archive",reason:"Cancelled",at,due:at===null?null:at+RETENTION_MS};}
+        if((end!==null&&end<=now)||(end===null&&validBookingDate(b.dateKey)&&b.dateKey<londonDate(now))){const at=end;return {view:"archive",reason:"Past booking",at,due:at===null?null:at+RETENTION_MS};}
+        return {view:end===null?"review":website?"website":viator?"viator":"review",reason:"",at:null,due:null};
+      }
+
+      let currentBookingView="website", latestBookingRoot=null, lastBookingGrouping="";
+      let bookingDataLoaded=false;
+      const bookingViewButtons=Array.from(document.querySelectorAll("[data-booking-view]"));
+      const viewHelp={website:"Website bookings appear automatically. Refunds are issued separately in SumUp.",viator:"Manually enter accepted Viator or Tripadvisor bookings. Payments and cancellations are managed externally.",archive:"Completed and cancelled bookings are grouped here automatically. The proposed deletion date is 365 days after scheduled completion or cancellation. Automated deletion is not yet enabled."};
+      function chooseBookingView(view){
+        if(!Object.hasOwn(viewHelp,view)||submitting||websiteBusy)return;
+        if(currentBookingView!==view){resetViator();closeWebsite();}
+        currentBookingView=view;
+        $v("viatorEntry").hidden=view!=="viator";
+        $v("bookingViewHelp").textContent=viewHelp[view];
+        bookingViewButtons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.bookingView===view)));
+        if(bookingDataLoaded)renderBookings(latestBookingRoot);
+      }
+      bookingViewButtons.forEach(button=>button.addEventListener("click",()=>chooseBookingView(button.dataset.bookingView)));
+      function formatRetention(ms){return ms===null?"Requires review":new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",dateStyle:"medium",timeStyle:"short"}).format(new Date(ms));}
       function renderBookings(root) {
         const list = bookingsListEl;
         const message = setBookingMsg;
         if (!list) return;
-        list.innerHTML = "";
+        list.replaceChildren();
+        const reviewList=$v("bookingReviewList");reviewList.replaceChildren();
         const rows = [];
         if (root && typeof root === "object") {
           for (const [tourId, tourBookings] of Object.entries(root)) {
@@ -1236,11 +1293,18 @@
           }
         }
         rows.sort((a,b) => String(a.booking.dateKey||"").localeCompare(String(b.booking.dateKey||"")) || String(a.booking.time||"").localeCompare(String(b.booking.time||"")) || Number(b.booking.createdAtMs||0)-Number(a.booking.createdAtMs||0));
-        message(rows.length ? `${rows.length} booking${rows.length === 1 ? "" : "s"}` : `No bookings yet.`);
-
-        for (const item of rows) {
+        const now=Date.now(), counts={website:0,viator:0,archive:0,review:0};
+        for(const item of rows){item.lifecycle=bookingLifecycle(item.tourId,item.booking,now);counts[item.lifecycle.view]++;}
+        lastBookingGrouping=rows.map(item=>`${item.tourId}/${item.bookingId}:${item.lifecycle.view}`).join("|");
+        for(const view of ["website","viator","archive"])$v(view+"Count").textContent=String(counts[view]);
+        const count=counts[currentBookingView];message(count?`${count} booking${count===1?"":"s"}`:"No bookings in this section.");
+        $v("bookingReview").hidden=currentBookingView!=="website"||counts.review===0;
+        const visible=rows.filter(item=>item.lifecycle.view===currentBookingView||(currentBookingView==="website"&&item.lifecycle.view==="review"));
+        if(currentBookingView==="archive")visible.sort((a,b)=>(b.lifecycle.at??0)-(a.lifecycle.at??0));
+        for (const item of visible) {
           const b = item.booking;
-          const cancelled = String(b.bookingStatus || b.status || "active").toLowerCase() === "cancelled";
+          const archived=item.lifecycle.view==="archive";
+          const cancelled = item.lifecycle.reason==="Cancelled";
           const paid = String(b.paymentStatus || "outstanding").toLowerCase() === "paid";
           const sumup = String(b.paymentProvider || "").toLowerCase() === "sumup";
           const readOnly = b.sandbox === true || sumup || !!(b.checkoutId||b.transactionId||b.transactionCode) || String(b.reference||"").startsWith("TTL-LIVE-");
@@ -1269,6 +1333,13 @@
           sourceInfo.className="admin-msg";
           sourceInfo.textContent=sourceLabel+(viator?" • Reference: "+String(b.viatorReference||"—"):"");
           info.append(sourceInfo);
+          if(archived){
+            const retention=document.createElement("div");retention.className="admin-msg";
+            retention.style.marginTop="8px";
+            const life=item.lifecycle;
+            retention.textContent=`${life.reason.toUpperCase()} • Archived: ${formatRetention(life.at)} • Proposed deletion: ${formatRetention(life.due)}${life.due!==null&&life.due<=now?" (due; deletion not enabled)":""}`;
+            info.append(retention);
+          }
           if(viator){
             const details=document.createElement("div");details.className="admin-msg";
             details.textContent=[b.viatorChannel?"Channel: "+b.viatorChannel:"",b.viatorSupplierConfirmation?"Supplier confirmation: "+b.viatorSupplierConfirmation:"",b.additionalPassengers?"Additional passengers: "+b.additionalPassengers:""].filter(Boolean).join(" • ");
@@ -1295,7 +1366,7 @@
             addAction("Edit website booking","editWebsite",true);addAction("Add internal record","noteWebsite");
             if(Number(b.manualRefundPence||0)<Math.round(Number(b.total)*100))addAction("Record manual refund","recordWebsiteRefund");
             if(!cancelled&&websiteUpcoming(b))addAction("Cancel booking","cancelWebsite");
-          } else if (!cancelled && !readOnly && viator) {
+          } else if (!archived && !cancelled && !readOnly && viator) {
             const edit=document.createElement("button");edit.type="button";edit.className="admin-btn primary";edit.textContent="Edit Viator booking";edit.addEventListener("click",()=>reviewViator(item,true));actions.append(edit);
             const cancel=document.createElement("button");cancel.type="button";cancel.className="admin-btn quiet";cancel.textContent="Record Viator cancellation";
             cancel.addEventListener("click",async()=>{
@@ -1304,21 +1375,27 @@
               try{await adminBookingCall({action:"cancelViator",tourId:item.tourId,date:b.dateKey,bookingId:item.bookingId,externalCancelled:true});setBookingMsg("Viator cancellation recorded.","ok");}
               catch(err){setBookingMsg(`Cancellation not confirmed: ${err?.message||err}`,"bad");cancel.disabled=false;}
             });actions.append(cancel);
-          } else if (!cancelled && !readOnly && !paid && !b.paymentProvider && b.bookingSource!=="Viator") {
+          } else if (!archived && !cancelled && !readOnly && !paid && !b.paymentProvider && b.bookingSource!=="Viator") {
             const review=document.createElement("button");review.type="button";review.className="admin-btn primary";review.textContent="Review as Viator booking";
-            review.addEventListener("click",()=>reviewViator(item));actions.append(review);
-          } else if (!cancelled) {
+            review.addEventListener("click",()=>{chooseBookingView("viator");reviewViator(item);});actions.append(review);
+          } else if (!archived && !cancelled) {
             const note=document.createElement("span");note.className="admin-msg";
             note.textContent=readOnly?(b.sandbox===true?"Test record — read only":"SumUp verified — read only"):"Legacy record — review required";actions.append(note);
           }
 
           top.append(info, actions);
           row.appendChild(top);
-          list.appendChild(row);
+          (item.lifecycle.view==="review"?reviewList:list).appendChild(row);
         }
       }
 
-      onValue(ref(db, "bookings"), (snap) => renderBookings(snap.val()), (err) => setBookingMsg(`Error loading bookings: ${err?.message || err}`, "bad"));
+      onValue(ref(db, "bookings"), (snap) => {latestBookingRoot=snap.val();bookingDataLoaded=true;renderBookings(latestBookingRoot);}, (err) => setBookingMsg(`Error loading bookings: ${err?.message || err}`, "bad"));
+      // A record moves out of current bookings at its scheduled end even if admin remains open.
+      setInterval(()=>{
+        if(!bookingDataLoaded||!auth.currentUser||!ALLOWED_EMAILS.has(String(auth.currentUser.email||"").toLowerCase())||websiteBusy||submitting)return;
+        const now=Date.now(), grouping=Object.entries(latestBookingRoot||{}).flatMap(([tid,records])=>Object.entries(records||{}).map(([bid,b])=>({tid,bid,b}))).sort((a,b)=>String(a.b.dateKey||"").localeCompare(String(b.b.dateKey||""))||String(a.b.time||"").localeCompare(String(b.b.time||""))||Number(b.b.createdAtMs||0)-Number(a.b.createdAtMs||0)).map(({tid,bid,b})=>`${tid}/${bid}:${bookingLifecycle(tid,b,now).view}`).join("|");
+        if(grouping!==lastBookingGrouping)renderBookings(latestBookingRoot);
+      },30000);
     }
 
     function bootToursAndSchedule(user) {
