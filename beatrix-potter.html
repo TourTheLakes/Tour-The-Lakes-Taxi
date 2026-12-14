@@ -824,6 +824,10 @@ html, body {
     }
 
     @media screen and (max-width: 1023px) {
+      .tour-hero {
+        height: clamp(150px, 17.5vw, 258.75px);
+      }
+
       .tour-page-layout {
         width: min(760px, calc(100% - 40px));
         grid-template-columns: 1fr;
@@ -850,7 +854,7 @@ html, body {
     @media screen and (max-width: 600px) {
 
       .tour-hero {
-        height: 110px;
+        height: 137.5px;
       }
 
       .tour-hero-title-wrap {
