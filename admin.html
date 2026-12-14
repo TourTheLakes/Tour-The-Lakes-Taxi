@@ -9,614 +9,163 @@
 
   <style>
     :root {
-      --ink: #2b2b2b;
-      --orange: #b86b2a;
-      --white: rgba(255,255,255,0.92);
-      --muted: rgba(255,255,255,0.62);
-      --line: rgba(184,107,42,0.42);
-    }
-
-    * { box-sizing: border-box; }
-
-    html {
-      margin: 0;
-      min-height: 100%;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+      color-scheme: dark;
+      --ink: #222322;
+      --surface: #2a2c2a;
+      --surface-raised: #323432;
+      --orange: #dfa36a;
+      --white: #f6f3ed;
+      --muted: #c2c0b9;
+      --line: #4d4e48;
+      --radius: 12px;
+      --nav-height: 64px;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      background-color: var(--ink);
-      background-image:
-        linear-gradient(rgba(43,43,43,0.88), rgba(43,43,43,0.88)),
-        url("images/web-paper-bg.webp");
-      background-size: cover;
-      background-position: center;
-      background-attachment: fixed;
-      color: var(--white);
-      overflow-x: hidden;
     }
-
-    button, input, select { font: inherit; }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { min-height: 100%; scroll-padding-top: calc(var(--nav-height) + 18px); }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--ink); color: var(--white); font-size: 15px; line-height: 1.5; }
+    button, input, select, textarea { font: inherit; }
     button { -webkit-tap-highlight-color: transparent; }
-
-    .site-header {
-      width: 100%;
-      background-color: var(--ink);
-      background-image:
-        linear-gradient(rgba(0,0,0,0.20), rgba(0,0,0,0.20)),
-        url("images/web-paper-5.webp");
-      background-size: cover;
-      background-position: center top;
-      background-repeat: no-repeat;
-      border-bottom: 2px solid var(--orange);
-    }
-
-    .header-inner {
-      min-height: 104px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 20px;
-      padding: 24px clamp(20px,5vw,72px) 22px;
-    }
-
-    .brand {
-      font-size: clamp(24px,4vw,42px);
-      font-weight: 650;
-      letter-spacing: -0.8px;
-    }
-
-    .brand-sub {
-      color: var(--orange);
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 2.2px;
-      text-transform: uppercase;
-      padding-bottom: 4px;
-    }
-
-    .admin-main {
-      width: 100%;
-      flex: 1 0 auto;
-    }
-
+    button, summary, a, input, select, textarea { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    input[type="checkbox"], input[type="radio"] { accent-color: var(--orange); flex-shrink: 0; width: 18px; height: 18px; margin: 2px 4px 0 0; }
+    .site-header, .site-footer { background-color: #2b2b2b; background-image: linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)), url("images/web-paper-5.webp"); background-size: cover; background-position: center top; }
+    .site-header { border-bottom: 1px solid var(--orange); }
+    .header-inner { width: min(1320px, 100%); margin: auto; min-height: 100px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 24px clamp(18px,4vw,48px); }
+    .brand { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(27px,3vw,38px); font-weight: 500; letter-spacing: -.8px; }
+    .brand-sub { color: var(--orange); font-size: 11px; font-weight: 750; letter-spacing: 2px; text-transform: uppercase; }
+    .auth-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px max(clamp(18px,4vw,48px),calc((100% - 1224px)/2)); border-bottom: 1px solid var(--line); background: #272927; }
+    .auth-message { flex: 1 1 210px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+    .auth-bar .admin-btn { min-height: 38px; padding: 8px 14px; }
+    .admin-main { flex: 1 0 auto; width: 100%; }
     .admin-wrap { width: 100%; }
-
-    .admin-nav {
-      width: 100%;
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      background: rgba(43,43,43,0.94);
-      border-bottom: 2px solid var(--orange);
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
-
-    .admin-nav button {
-      min-height: 58px;
-      border: 0;
-      border-right: 1px solid rgba(184,107,42,0.32);
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: 650;
-      letter-spacing: .4px;
-    }
-
-    .admin-nav button:last-child { border-right: 0; }
-    .booking-views { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:24px 0; }
-    .booking-views button { white-space:normal; min-width:0; min-height:54px; font-size:14px; line-height:1.4; }
-    .booking-views button[aria-pressed="true"] { border-color:var(--orange); color:var(--white); background:rgba(184,107,42,.16); }
-    .booking-views .booking-count { display:block; font-size:12px; font-weight:400; }
-
-    /* Stack booking information and actions on smaller screens. */
-    @media (max-width: 900px) {
-      #bookingsList > div > div,
-      #bookingReviewList > div > div {
-        grid-template-columns: minmax(0, 1fr) !important;
-      }
-      #bookingsList > div > div > div,
-      #bookingReviewList > div > div > div {
-        min-width: 0;
-      }
-      #bookingsList > div > div > div:last-child,
-      #bookingReviewList > div > div > div:last-child {
-        justify-content: flex-start !important;
-      }
-      #bookingsList .admin-btn,
-      #bookingReviewList .admin-btn {
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-      #bookingsList > div > div > div:last-child:empty,
-      #bookingReviewList > div > div > div:last-child:empty {
-        display: none !important;
-      }
-    }
-    @media(max-width:540px){.booking-views{gap:4px}.booking-views button{padding:8px 4px;font-size:12px;}}
-
-
-    .admin-nav button.is-active {
-      color: var(--white);
-      background: rgba(184,107,42,0.16);
-    }
-
-    .admin-nav button.is-active::after {
-      content: "";
-      display: block;
-      width: 34px;
-      height: 2px;
-      margin: 8px auto -10px;
-      background: var(--orange);
-    }
-
+    .admin-nav { position: sticky; top: 0; z-index: 50; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; width: 100%; min-height: var(--nav-height); padding: 8px max(clamp(12px,3vw,40px),calc((100% - 1224px)/2)); background: #242624; border-bottom: 1px solid var(--line); }
+    .admin-nav button { min-width: 0; min-height: 46px; padding: 8px 6px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 650; cursor: pointer; }
+    .admin-nav button:hover { background: var(--surface-raised); }
+    .admin-nav button.is-active { background: #3c342b; color: #ffd1a3; border-color: #835c39; }
     .admin-panel { display: none; width: 100%; }
     .admin-panel.is-active { display: block; }
-
-    .admin-section {
-      width: 100%;
-      padding: 42px clamp(20px,5vw,72px) 48px;
-      border-bottom: 2px solid var(--orange);
-    }
-
-    .admin-section:last-child { border-bottom: 0; }
-    .admin-content { width: min(1120px, 100%); margin: 0 auto; }
-
-    .eyebrow {
-      color: var(--orange);
-      text-transform: uppercase;
-      letter-spacing: 2px;
-      font-size: 12px;
-      font-weight: 800;
-      margin-bottom: 10px;
-    }
-
-    .admin-section-title {
-      color: var(--white);
-      font-size: clamp(30px,5vw,52px);
-      line-height: 1.02;
-      font-weight: 620;
-      letter-spacing: -1.4px;
-      margin: 0 0 14px;
-    }
-
-    .admin-subtitle {
-      margin: 34px 0 12px;
-      color: var(--white);
-      font-size: 21px;
-      line-height: 1.15;
-      font-weight: 650;
-    }
-
-    .admin-lead {
-      max-width: 760px;
-      color: var(--muted);
-      font-size: 15px;
-      line-height: 1.55;
-      margin: 0 0 28px;
-    }
-
-    .admin-msg {
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-    }
-
-    .admin-msg.ok { color: #8fe0b9; }
-    .admin-msg.bad { color: #ff9a9a; }
-
-    .admin-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .admin-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-      margin: 0;
-    }
-
-    .admin-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 28px;
-    }
-
-    #scheduleDepartureGroup[hidden], #scheduleBulkGroup[hidden] { display:none!important; }
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .field-label {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 750;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-    }
-
-    .admin-field {
-      width: 100%;
-      border: 0;
-      border-bottom: 1px solid rgba(184,107,42,0.62);
-      border-radius: 0;
-      outline: none;
-      background: rgba(255,255,255,0.045);
-      color: var(--white);
-      padding: 14px 12px;
-      font-size: 16px;
-      line-height: 1.3;
-    }
-
-    .admin-field:focus {
-      border-bottom-color: var(--orange);
-      background: rgba(255,255,255,0.075);
-    }
-
-    /* High contrast for native tour dropdown */
-    select.admin-field {
-      color-scheme: dark;
-    }
-
-    select.admin-field option {
-      background: #2b2b2b;
-      color: #ffffff;
-    }
-
-    select.admin-field option:checked {
-      background: #b86b2a;
-      color: #ffffff;
-    }
-
-    .admin-btn {
-      width: auto;
-      min-width: 150px;
-      border: 0;
-      border-bottom: 2px solid var(--orange);
-      border-radius: 0;
-      background: rgba(184,107,42,0.12);
-      color: var(--white);
-      padding: 13px 18px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 750;
-      letter-spacing: .45px;
-      text-transform: uppercase;
-    }
-
-    .admin-btn:hover { background: rgba(184,107,42,0.24); }
-    .admin-btn.primary { background: var(--orange); color: #fff; }
-    .admin-btn.quiet {
-      border-bottom-color: rgba(255,255,255,.24);
-      background: rgba(255,255,255,.04);
-    }
-
-    #driversList > div {
-      cursor: pointer;
-      transition: padding-left .15s ease, background .15s ease;
-      border: 0 !important;
-      border-bottom: 1px solid var(--line) !important;
-      background: transparent !important;
-      padding: 18px 0 !important;
-    }
-
-    #driversList > div:first-child {
-      border-top: 1px solid var(--line) !important;
-    }
-
-    #driversList > div:hover {
-      padding-left: 12px !important;
-      background: rgba(184,107,42,.08) !important;
-    }
-
-    .site-footer {
-      width: 100%;
-      margin-top: auto;
-      border-top: 2px solid var(--orange);
-      background-color: var(--ink);
-      background-image:
-        linear-gradient(rgba(0,0,0,.20),rgba(0,0,0,.20)),
-        url("images/web-paper-5.webp");
-      background-size: cover;
-      background-position: center top;
-    }
-
-    .footer-inner {
-      min-height: 150px;
-      width: min(1180px, calc(100% - 40px));
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: 1fr 1.35fr 1.35fr;
-      gap: 36px;
-      align-items: center;
-      padding: 28px 0;
-    }
-    .footer-title {
-      margin: 0 0 9px;
-      color: #b86b2a;
-      font: 600 16px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-    }
-    .footer-text,
-    .footer-link {
-      color: rgba(255,255,255,0.68);
-      font: 500 14px/1.55 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      letter-spacing: 0.1px;
-    }
-    .footer-link {
-      color: rgba(255,255,255,0.68);
-      font: 500 14px/1.55 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      letter-spacing: 0.1px;
-    }
-    .site-footer .footer-link { display: block; text-decoration: none; }
-
-    .footer-link:hover,
-    .footer-link:focus-visible {
-      color: #b86b2a;
-    }
-    .footer-copyright {
-      color: rgba(255,255,255,0.48);
-      font: 400 13px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-    }
-    @media (max-width: 700px) {
-      .footer-inner { width: calc(100% - 32px); min-height: 0; grid-template-columns: 1fr; gap: 24px; padding: 28px 0 32px; }
-      .footer-title { font-size: 15px; }
-      .footer-text, .footer-link { font-size: 13px; }
-    }
-
-
-    /* ===== Schedule calendar ===== */
-    .schedule-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-      gap: clamp(34px, 4vw, 58px);
-      align-items: start;
-    }
-
-    .schedule-editor {
-      min-width: 0;
-    }
-
-    .schedule-calendar-panel {
-      min-width: 0;
-      border-left: 1px solid rgba(184,107,42,.42);
-      padding-left: clamp(24px, 3vw, 38px);
-    }
-
-    .schedule-calendar {
-      background: rgba(255,255,255,.045);
-      border-bottom: 1px solid rgba(184,107,42,.62);
-      padding: 22px;
-    }
-
-    .schedule-calendar-head {
-      display: grid;
-      grid-template-columns: 42px minmax(0,1fr) 42px;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-
-    .schedule-calendar-title {
-      text-align: center;
-      color: var(--white);
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .schedule-calendar-nav {
-      width: 42px;
-      height: 42px;
-      border: 0;
-      background: transparent;
-      color: var(--white);
-      cursor: pointer;
-      font-size: 25px;
-      line-height: 1;
-    }
-
-    .schedule-calendar-nav:hover:not(:disabled) {
-      background: rgba(184,107,42,.16);
-    }
-
-    .schedule-calendar-nav:disabled {
-      opacity: .22;
-      cursor: default;
-    }
-
-    .schedule-calendar-weekdays,
-    .schedule-calendar-grid {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0,1fr));
-      gap: 6px;
-    }
-
-    .schedule-calendar-weekdays {
-      margin-bottom: 8px;
-    }
-
-    .schedule-calendar-weekdays span {
-      text-align: center;
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 750;
-      letter-spacing: .7px;
-      text-transform: uppercase;
-    }
-
-    .schedule-calendar-day {
-      position: relative;
-      aspect-ratio: 1;
-      min-width: 0;
-      border: 1px solid transparent;
-      background: transparent;
-      color: rgba(255,255,255,.82);
-      cursor: pointer;
-      font-size: 13px;
-      border-radius: 50%;
-    }
-
-    .schedule-calendar-day:hover:not(:disabled) {
-      border-color: rgba(184,107,42,.70);
-      background: rgba(184,107,42,.12);
-    }
-
-    .schedule-calendar-day.is-today {
-      border-color: rgba(255,255,255,.34);
-    }
-
-    .schedule-calendar-day.has-departure {
-      background: var(--orange);
-      color: #fff;
-      font-weight: 800;
-    }
-
-    .schedule-calendar-day.has-departure::after {
-      content: "";
-      position: absolute;
-      width: 5px;
-      height: 5px;
-      left: 50%;
-      bottom: 4px;
-      transform: translateX(-50%);
-      border-radius: 50%;
-      background: #fff;
-    }
-
-    .schedule-calendar-day.is-multi-selected {
-      outline: 2px solid #fff;
-      outline-offset: 2px;
-      box-shadow: inset 0 0 0 2px #2b2b2b;
-    }
-
-    .schedule-calendar-day.is-selected {
-      outline: 2px solid #fff;
-      outline-offset: 2px;
-    }
-
-    .schedule-calendar-day:disabled {
-      color: rgba(255,255,255,.18);
-      cursor: default;
-    }
-
-    .schedule-calendar-empty {
-      aspect-ratio: 1;
-    }
-
-    .schedule-calendar-key {
-      margin-top: 18px;
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.5;
-    }
-
-    .schedule-calendar-key strong {
-      color: var(--orange);
-      font-weight: 750;
-    }
-
-    #scheduleDate {
-      display: none;
-    }
-
-    #removeDeparture {
-      display: none;
-    }
-
-    #removeDeparture.is-visible {
-      display: inline-block;
-    }
-
-    .pickup-stops {
-      display: grid;
-      gap: 10px;
-    }
-
-    .pickup-stop {
-      display: grid;
-      grid-template-columns: minmax(0,1fr) 120px;
-      align-items: center;
-      gap: 14px;
-      padding: 12px;
-      background: rgba(255,255,255,.035);
-      border-bottom: 1px solid rgba(184,107,42,.42);
-    }
-
-    .pickup-stop-choice {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      cursor: pointer;
-      color: var(--white);
-      font-size: 14px;
-      line-height: 1.4;
-    }
-
-    .pickup-stop-choice input {
-      margin-top: 3px;
-      accent-color: var(--orange);
-    }
-
-    .pickup-stop-time {
-      width: 100%;
-      border: 0;
-      border-bottom: 1px solid rgba(184,107,42,.62);
-      outline: none;
-      background: rgba(255,255,255,.045);
-      color: var(--white);
-      padding: 10px 8px;
-      color-scheme: dark;
-    }
-
-    .pickup-stop-time:disabled {
-      opacity: .28;
-      cursor: not-allowed;
-    }
-
-    @media (max-width: 560px) {
-      .pickup-stop {
-        grid-template-columns: 1fr;
-      }
-    }
-
+    .admin-section { padding: 30px clamp(16px,4vw,48px) 0; }
+    .admin-section:last-child { padding-bottom: 40px; }
+    .admin-content { width: min(1224px,100%); margin: 0 auto; min-width: 0; }
+    .eyebrow { color: var(--orange); text-transform: uppercase; letter-spacing: 1.8px; font-size: 11px; font-weight: 750; margin-bottom: 7px; }
+    .admin-section-title { font-size: clamp(29px,3.6vw,42px); line-height: 1.12; font-weight: 650; letter-spacing: -1px; margin: 0 0 10px; }
+    .admin-subtitle { color: var(--white); font-size: 21px; line-height: 1.2; font-weight: 650; margin: 24px 0 12px; }
+    .admin-lead { color: var(--muted); max-width: 760px; font-size: 14px; line-height: 1.6; margin: 0 0 22px; }
+    .admin-msg { color: var(--muted); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+    .admin-msg.ok { color: #a2e3bc; }
+    .admin-msg.bad { color: #ffb0aa; }
+    .admin-stack { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+    .admin-stack > * { min-width: 0; }
+    .admin-stack > p { margin: 0; }
+    .admin-list { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+    .admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+    .field-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field-label { color: #e1ddd5; font-size: 12px; font-weight: 650; letter-spacing: .2px; }
+    .admin-field, .pickup-stop-time { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; border: 1px solid #575953; border-radius: 7px; background: #202220; color: var(--white); padding: 11px 12px; font-size: 16px; line-height: 1.3; }
+    .admin-field:focus, .pickup-stop-time:focus { border-color: var(--orange); }
+    .admin-field:disabled, .pickup-stop-time:disabled { opacity: .5; cursor: not-allowed; }
+    .admin-field[readonly] { background: #292b29; }
+    select.admin-field option { background: #242624; color: var(--white); }
+    textarea.admin-field { resize: vertical; }
+    .admin-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 0; max-width: 100%; padding: 10px 15px; border: 1px solid #835c39; border-radius: 7px; background: #3b342c; color: #f8d4ae; font-size: 13px; font-weight: 680; line-height: 1.35; text-align: center; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+    .admin-btn:hover:not(:disabled) { background: #504132; }
+    .admin-btn.primary { background: var(--orange); border-color: var(--orange); color: #201a15; }
+    .admin-btn.primary:hover:not(:disabled) { background: #f0b986; }
+    .admin-btn.quiet { background: #323532; border-color: #555851; color: var(--white); }
+    .admin-btn.quiet:hover:not(:disabled) { background: #424641; }
+    .booking-views { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 24px 0 14px; }
+    .booking-views button { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 5px; min-height: 90px; text-align: left; padding: 13px 16px; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+    .booking-views button[aria-pressed="true"] { background: #3b342c; border-color: var(--orange); color: #ffdab5; }
+    .booking-count { display: block; font-size: 27px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+    #bookingViewHelp { margin: 0 0 20px; }
+    #bookingsMsg, #toursListMsg, #driversListMsg { font-weight: 600; }
+    #viatorEntry, #websiteEntry { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 20px 0; scroll-margin-top: 10px; }
+    #viatorEntry > summary, #websiteEntry > summary { cursor: pointer; color: var(--orange); font-weight: 700; padding: 3px 0; }
+    #viatorEntry[open] > summary, #websiteEntry[open] > summary { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+    #wSummary, #viatorReview { background: #202220; border-radius: 7px; padding: 14px; }
+    #viatorForm, #wEditFields, #wRefundFields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 15px; }
+    #viatorForm > :not(.field-group), #wRefundFields > :not(.field-group), #viatorForm > .field-group:has(textarea), #viatorForm > .field-group:has(#vPickup), #wEditFields > .field-group:has(#wPickup), #wEditFields > .field-group:has(textarea) { grid-column: 1 / -1; }
+    .booking-card, #toursList > div, #driversList > div { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; overflow-wrap: anywhere; }
+    .booking-card.is-cancelled { border-left: 3px solid #b39b8a; }
+    .booking-card-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(180px,240px); align-items: start; gap: 24px; }
+    .booking-card-info { min-width: 0; overflow-wrap: anywhere; }
+    .booking-card-actions { display: grid; gap: 8px; min-width: 0; }
+    .booking-card-actions:empty { display: none; }
+    .booking-card-layout:has(.booking-card-actions:empty) { grid-template-columns: minmax(0,1fr); }
+    .booking-card-actions .admin-btn { width: 100%; }
+    .booking-name { color: var(--white); font-size: 19px; font-weight: 680; line-height: 1.4; }
+    .booking-card-info > details { border-top: 1px solid var(--line); padding-top: 10px; }
+    #toursPanel .admin-content, #driversPanel .admin-content { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    #driversPanel .admin-content > .admin-stack { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #driversPanel .admin-content > .admin-stack > .admin-msg { grid-column: 1 / -1; }
+    #driversList > div { cursor: pointer; }
+    #driversList > div:hover { border-color: var(--orange); background: var(--surface-raised); }
+    #toursList > div, #driversList > div { background: #252725; }
+    .schedule-layout { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); align-items: start; gap: 20px; }
+    .schedule-editor, .schedule-calendar-panel { min-width: 0; padding: 22px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
+    .schedule-calendar-panel { position: sticky; top: calc(var(--nav-height) + 16px); }
+    .schedule-calendar { padding: 8px 0 0; }
+    .schedule-calendar-head { display: grid; grid-template-columns: 42px minmax(0,1fr) 42px; align-items: center; gap: 8px; margin-bottom: 15px; }
+    .schedule-calendar-title { text-align: center; font-size: 17px; font-weight: 700; }
+    .schedule-calendar-nav { min-height: 42px; width: 42px; border: 1px solid var(--line); border-radius: 7px; background: #242624; color: var(--white); font-size: 24px; cursor: pointer; }
+    .schedule-calendar-nav:hover:not(:disabled) { background: var(--surface-raised); }
+    .schedule-calendar-weekdays, .schedule-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; }
+    .schedule-calendar-weekdays { margin-bottom: 6px; }
+    .schedule-calendar-weekdays span { text-align: center; color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; }
+    .schedule-calendar-day { position: relative; aspect-ratio: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: #242624; color: var(--white); font-size: 13px; padding: 0; cursor: pointer; }
+    .schedule-calendar-day:hover:not(:disabled) { border-color: var(--orange); }
+    .schedule-calendar-day.is-today { border-color: #d7d4cb; }
+    .schedule-calendar-day.has-departure { background: var(--orange); color: #201a15; font-weight: 800; border-color: var(--orange); }
+    .schedule-calendar-day.has-departure::after { content: ""; position: absolute; width: 4px; height: 4px; left: 50%; bottom: 3px; transform: translateX(-50%); border-radius: 50%; background: currentColor; }
+    .schedule-calendar-day.is-selected, .schedule-calendar-day.is-multi-selected { outline: 2px solid #fff; outline-offset: 1px; }
+    .schedule-calendar-day:disabled { opacity: .34; }
+    .schedule-calendar-empty { aspect-ratio: 1; }
+    .schedule-calendar-key { margin-top: 15px; color: var(--muted); font-size: 12px; }
+    .schedule-calendar-key strong { color: var(--orange); }
+    #scheduleDate, #removeDeparture { display: none; }
+    #removeDeparture.is-visible { display: inline-flex; }
+    .pickup-stops { display: grid; gap: 9px; }
+    .pickup-stop { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,120px); align-items: center; gap: 12px; padding: 10px; background: #242624; border: 1px solid var(--line); border-radius: 7px; }
+    .pickup-stop-choice { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; font-size: 13px; line-height: 1.45; }
+    .pickup-stop-time { padding: 9px 7px; }
+    .site-footer { width: 100%; margin-top: auto; border-top: 1px solid var(--orange); }
+    .footer-inner { min-height: 150px; width: min(1180px,calc(100% - 40px)); margin: 0 auto; display: grid; grid-template-columns: 1fr 1.35fr 1.35fr; gap: 36px; align-items: center; padding: 28px 0; }
+    .footer-title { margin: 0 0 9px; color: var(--orange); font-size: 16px; font-weight: 600; }
+    .footer-text, .footer-link { color: #d0cbc3; font-size: 14px; font-weight: 500; line-height: 1.55; }
+    .site-footer .footer-link { display: block; text-decoration: none; overflow-wrap: anywhere; }
+    .footer-link:hover, .footer-link:focus-visible { color: var(--orange); }
+    .footer-copyright { color: #b7b0a6; font-size: 13px; }
     @media (max-width: 900px) {
-      .schedule-layout {
-        grid-template-columns: 1fr;
-      }
-
-      .schedule-calendar-panel {
-        border-left: 0;
-        border-top: 1px solid rgba(184,107,42,.42);
-        padding-left: 0;
-        padding-top: 30px;
-      }
+      .booking-card-layout { grid-template-columns: minmax(0,1fr); gap: 16px; }
+      .booking-card-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .schedule-layout { grid-template-columns: minmax(0,1fr); }
+      .schedule-calendar-panel { position: static; }
     }
-
-    @media (max-width: 720px) {
-      .header-inner { min-height: 88px; align-items: center; }
-      .brand-sub { display: none; }
-      .admin-nav button { min-height: 54px; font-size: 12px; }
-      .admin-section { padding-top: 32px; padding-bottom: 38px; }
-      .admin-actions { flex-direction: column; }
+    @media (max-width: 600px) {
+      :root { --nav-height: 60px; }
+      .header-inner { min-height: 80px; flex-wrap: wrap; gap: 3px; padding: 17px 16px; }
+      .brand { font-size: 27px; }
+      .brand-sub { width: 100%; }
+      .admin-nav { gap: 4px; padding: 7px 8px; }
+      .admin-nav button { font-size: 12px; }
+      .admin-section { padding: 22px 12px 0; }
+      .admin-section:last-child { padding-bottom: 28px; }
+      .booking-views { gap: 6px; margin-top: 18px; }
+      .booking-views button { padding: 9px 8px; font-size: 11px; min-height: 84px; }
+      .booking-count { font-size: 24px; }
+      .booking-card, #toursList > div, #driversList > div, #viatorEntry, #websiteEntry, #toursPanel .admin-content, #driversPanel .admin-content, .schedule-editor, .schedule-calendar-panel { padding: 15px; }
+      .booking-card-actions, #viatorForm, #wEditFields, #wRefundFields, #driversPanel .admin-content > .admin-stack { grid-template-columns: minmax(0,1fr); }
+      .admin-actions { flex-direction: column; align-items: stretch; }
       .admin-actions .admin-btn { width: 100%; }
+      .pickup-stop { grid-template-columns: minmax(0,1fr); }
+      .schedule-calendar-weekdays, .schedule-calendar-grid { gap: 4px; }
+      .schedule-calendar-day { font-size: 12px; }
+      .footer-inner { width: calc(100% - 32px); min-height: 0; grid-template-columns: 1fr; gap: 20px; }
     }
-      @media (max-width:720px) {
-      .admin-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
-      .admin-nav button { padding-left:4px;padding-right:4px;font-size:10px; }
-    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
   </style>
 </head>
 
@@ -628,12 +177,11 @@
     </div>
   </header>
 
-  <main class="admin-main">
+  <main class="admin-main" style="display:none">
     <div class="admin-wrap">
       <nav class="admin-nav" aria-label="Admin areas">
-        <button type="button" class="is-active" data-admin-panel="bookingsPanel">Bookings</button>
+        <button type="button" class="is-active" aria-current="true" data-admin-panel="bookingsPanel">Bookings</button>
 
-        <button type="button" data-admin-panel="privateHirePanel">PH Requests</button>
         <button type="button" data-admin-panel="toursPanel">Tours</button>
         <button type="button" data-admin-panel="schedulePanel">Schedule</button>
         <button type="button" data-admin-panel="driversPanel">Drivers</button>
@@ -651,8 +199,8 @@
               <button type="button" class="admin-btn quiet" data-booking-view="archive" aria-pressed="false">Past &amp; cancelled<span class="booking-count" id="archiveCount">—</span></button>
             </div>
             <p id="bookingViewHelp" class="admin-msg">Website bookings appear automatically. Refunds are issued separately in SumUp.</p>
-            <details id="viatorEntry" hidden style="border:1px solid var(--line);padding:20px;margin:24px 0;">
-              <summary style="cursor:pointer;font-weight:700;color:var(--orange);">Add Viator booking</summary>
+            <details id="viatorEntry" hidden>
+              <summary>Add Viator booking</summary>
               <form id="viatorForm" class="admin-stack" style="margin-top:20px;">
                 <div id="viatorReview" class="admin-msg" hidden></div>
                 <div class="field-group"><label class="field-label" for="vTour">Tour</label><select id="vTour" class="admin-field" required></select></div>
@@ -676,8 +224,8 @@
                 <p class="admin-msg">No SumUp payment or automatic customer email will be generated. Website reservations take priority.</p>
               </form>
             </details>
-            <details id="websiteEntry" style="border:1px solid var(--line);padding:20px;margin:24px 0;" hidden>
-              <summary id="wHeading" style="cursor:pointer;font-weight:700;color:var(--orange);">Website booking</summary>
+            <details id="websiteEntry" hidden>
+              <summary id="wHeading">Website booking</summary>
               <form id="websiteForm" class="admin-stack" style="margin-top:20px;">
                 <div id="wSummary" class="admin-msg" style="white-space:pre-line;overflow-wrap:anywhere"></div>
                 <div id="wEditFields" class="admin-stack">
@@ -717,7 +265,6 @@
       </section>
 
 
-      <section id="privateHirePanel" class="admin-panel"><div class="admin-section"><div class="admin-content"><div class="eyebrow">Private hire enquiries</div><h1 class="admin-section-title">Private Hire Requests</h1><p class="admin-lead">Incoming requests from the Private Hire page. Requests are not confirmed bookings until you have agreed them with the customer.</p><div id="phAdminMsg" class="admin-msg">Loading requests…</div><div id="phAdminList" class="admin-list" style="margin-top:16px;"></div></div></div></section>
       <section id="toursPanel" class="admin-panel">
         <div class="admin-section">
           <div class="admin-content">
@@ -843,7 +390,6 @@
                   <div class="schedule-calendar-key"><strong>Orange dates</strong> already have a departure. In multiple dates mode, click dates to select or deselect them. Each selected date is saved separately.</div>
                 </div>
 
-                <div id="departuresList" hidden></div>
               </aside>
             </div>
           </div>
@@ -936,7 +482,12 @@
 
       function showPanel(id) {
         panels.forEach((panel) => panel.classList.toggle("is-active", panel.id === id));
-        buttons.forEach((button) => button.classList.toggle("is-active", button.dataset.adminPanel === id));
+        buttons.forEach((button) => {
+          const active = button.dataset.adminPanel === id;
+          button.classList.toggle("is-active", active);
+          if (active) button.setAttribute("aria-current", "true");
+          else button.removeAttribute("aria-current");
+        });
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
 
@@ -960,7 +511,6 @@
       equalTo,
       get,
       serverTimestamp,
-      remove,
       runTransaction,
     } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-database.js";
     import {
@@ -1007,35 +557,22 @@
     if (adminMain) adminMain.style.display = "none";
 
     const bar = document.createElement("div");
-    bar.style.borderBottom = "1px solid #b86b2a";
-    bar.style.padding = "10px 16px";
-    bar.style.display = "flex";
-    bar.style.alignItems = "center";
-    bar.style.gap = "10px";
-    bar.style.color = "rgba(255,255,255,0.92)";
-    bar.style.font = "400 14px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif";
+    bar.className = "auth-bar";
 
     const msg = document.createElement("div");
     msg.textContent = "Checking sign-in…";
-    msg.style.flex = "1";
+    msg.className = "auth-message";
+    msg.setAttribute("role", "status");
 
     const btnLogin = document.createElement("button");
     btnLogin.type = "button";
     btnLogin.textContent = "SIGN IN (Google)";
-    btnLogin.style.border = "1px solid #b86b2a";
-    btnLogin.style.background = "#2b2b2b";
-    btnLogin.style.color = "#b86b2a";
-    btnLogin.style.padding = "8px 12px";
-    btnLogin.style.cursor = "pointer";
+    btnLogin.className = "admin-btn primary";
 
     const btnLogout = document.createElement("button");
     btnLogout.type = "button";
     btnLogout.textContent = "SIGN OUT";
-    btnLogout.style.border = "1px solid #b86b2a";
-    btnLogout.style.background = "#2b2b2b";
-    btnLogout.style.color = "#b86b2a";
-    btnLogout.style.padding = "8px 12px";
-    btnLogout.style.cursor = "pointer";
+    btnLogout.className = "admin-btn quiet";
     btnLogout.hidden = true;
 
     bar.appendChild(msg);
@@ -1092,8 +629,7 @@
 
       if (!booted) {
         booted = true;
-        bootBookingsAdmin(user);
-        bootPrivateHireRequests(user);
+        bootBookingsAdmin();
 
         bootToursAndSchedule(user);
         bootDriversAdmin(user);
@@ -1103,23 +639,7 @@
 
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-    function bootPrivateHireRequests(user) {
-      const list=document.getElementById('phAdminList'),message=document.getElementById('phAdminMsg');
-      onValue(ref(db,'privateHireRequests'),snapshot=>{
-        const data=snapshot.val()||{};const entries=Object.entries(data).sort((a,b)=>(Number(b[1]?.createdAt)||0)-(Number(a[1]?.createdAt)||0));
-        list.replaceChildren();message.textContent=entries.length?`${entries.length} private hire request(s)`:'No private hire requests yet.';
-        for(const [id,r] of entries){const row=document.createElement('article');row.style.cssText='padding:20px 0;border-bottom:1px solid var(--line)';
-          row.innerHTML=`<div style="font-size:19px;font-weight:700">${esc(r.name)} <span style="font-size:13px;color:var(--orange)">${esc(r.status||'new').toUpperCase()}</span></div><div class="admin-msg" style="margin-top:9px">${esc(r.vehicle)} · ${esc(r.date)} at ${esc(r.time)} · ${esc(r.passengers)} passenger(s) · ${esc(r.journeyType)}</div><div class="admin-msg">From: ${esc(r.pickup)}<br>To: ${esc(r.dropoff)}</div><div class="admin-msg">Email: ${esc(r.email)} · Phone: ${esc(r.phone)}</div><div class="admin-msg" style="white-space:pre-wrap;margin-top:7px">${esc(r.details)}</div>`;
-          const actions=document.createElement('div');actions.className='admin-actions';
-          const reply=document.createElement('a');reply.className='admin-btn quiet';reply.textContent='Reply by email';reply.href='mailto:'+encodeURIComponent(String(r.email||''));reply.style.textDecoration='none';actions.append(reply);
-          const statusSelect=document.createElement('select');statusSelect.className='admin-field';statusSelect.style.maxWidth='220px';for(const s of ['new','contacted','quoted','confirmed','declined','closed']){const o=document.createElement('option');o.value=s;o.textContent=s[0].toUpperCase()+s.slice(1);statusSelect.append(o);}statusSelect.value=['new','contacted','quoted','confirmed','declined','closed'].includes(r.status)?r.status:'new';
-          const save=document.createElement('button');save.type='button';save.className='admin-btn primary';save.textContent='Update status';save.addEventListener('click',async()=>{save.disabled=true;try{await update(ref(db,`privateHireRequests/${id}`),{status:statusSelect.value,updatedAt:serverTimestamp(),updatedBy:user.email||''});}catch(err){alert('Could not update request: '+(err?.message||err));}finally{save.disabled=false;}});actions.append(statusSelect,save);row.append(actions);list.append(row);
-        }
-      },err=>{message.textContent='Unable to load private hire requests: '+(err?.message||err);message.className='admin-msg bad';});
-    }
-
-    function bootBookingsAdmin(user) {
-      const adminEmail = String(user?.email || "").toLowerCase();
+    function bootBookingsAdmin() {
       const bookingsMsgEl = document.getElementById("bookingsMsg");
       const bookingsListEl = document.getElementById("bookingsList");
 
@@ -1345,21 +865,17 @@
           const sourceLabel = viator ? "VIATOR" : readOnly ? "WEBSITE / SUMUP" : "LEGACY • REVIEW REQUIRED";
           const paymentLabel = viator ? "PAYMENT MANAGED BY VIATOR" : website ? "ORIGINAL PAYMENT RECEIVED" : paid ? "PAID" : "OUTSTANDING";
           const row = document.createElement("div");
-          row.style.borderBottom = "1px solid var(--line)";
-          row.style.padding = "20px 0";
-          row.style.opacity = cancelled ? ".58" : "1";
+          row.className = "booking-card" + (cancelled ? " is-cancelled" : "");
 
           const top = document.createElement("div");
-          top.style.display = "grid";
-          top.style.gridTemplateColumns = "minmax(0,1fr) auto";
-          top.style.gap = "16px";
-          top.style.alignItems = "start";
+          top.className = "booking-card-layout";
 
           const info = document.createElement("div");
+          info.className = "booking-card-info";
           const name = String(b.name || `${b.firstName || ""} ${b.lastName || ""}`).trim() || "Customer";
           const refText = String(b.reference || item.bookingId);
           const pickupText = b.pickupLabel ? ` • Pickup: ${String(b.pickupLabel)}${b.pickupTime ? " at " + String(b.pickupTime) : ""}` : "";
-          info.innerHTML = `<div style="color:rgba(255,255,255,.92);font-size:18px;font-weight:650;">${esc(name)}</div><div class="admin-msg" style="margin-top:6px;">${esc(String(b.tourTitle || item.tourId))} • ${esc(niceDate(b.dateKey))} • ${esc(String(b.time || ""))}${esc(pickupText)}</div><div class="admin-msg" style="margin-top:4px;">${Number(b.qty)||0} passenger${Number(b.qty)===1?"":"s"} • ${viator?(Number.isSafeInteger(b.viatorNetPence)?money(b.viatorNetPence/100)+" net payable":"Net payable not recorded"):money(b.price)+" each • "+money(b.total)+" total"} • ${paymentLabel}${cancelled ? " • CANCELLED" : ""}</div><div class="admin-msg" style="margin-top:4px;">${esc(refText)} • ${esc(String(b.email || ""))} • ${esc(String(b.phone || ""))}</div>`;
+          info.innerHTML = `<div class="booking-name">${esc(name)}</div><div class="admin-msg" style="margin-top:6px;">${esc(String(b.tourTitle || item.tourId))} • ${esc(niceDate(b.dateKey))} • ${esc(String(b.time || ""))}${esc(pickupText)}</div><div class="admin-msg" style="margin-top:4px;">${Number(b.qty)||0} passenger${Number(b.qty)===1?"":"s"} • ${viator?(Number.isSafeInteger(b.viatorNetPence)?money(b.viatorNetPence/100)+" net payable":"Net payable not recorded"):money(b.price)+" each • "+money(b.total)+" total"} • ${paymentLabel}${cancelled ? " • CANCELLED" : ""}</div><div class="admin-msg" style="margin-top:4px;">${esc(refText)} • ${esc(String(b.email || ""))} • ${esc(String(b.phone || ""))}</div>`;
 
           const sourceInfo = document.createElement("div");
           sourceInfo.className="admin-msg";
@@ -1385,13 +901,9 @@
             info.append(paymentInfo);
           }
           if(website)websiteHistory(b,info);
-          info.style.overflowWrap = "anywhere";
 
           const actions = document.createElement("div");
-          actions.style.display = "flex";
-          actions.style.flexWrap = "wrap";
-          actions.style.gap = "8px";
-          actions.style.justifyContent = "flex-end";
+          actions.className = "booking-card-actions";
 
           if(website){
             const addAction=(label,action,primary=false)=>{const button=document.createElement("button");button.type="button";button.className="admin-btn "+(primary?"primary":"quiet");button.textContent=label;button.addEventListener("click",()=>openWebsite(item,action));actions.append(button);};
@@ -1667,8 +1179,6 @@
           scheduleTourEl.appendChild(option);
 
           const row = document.createElement("div");
-          row.style.borderBottom = "1px solid var(--line)";
-          row.style.padding = "18px 0";
 
           const name = document.createElement("div");
           name.textContent = String(tour.name || "Unnamed tour");
