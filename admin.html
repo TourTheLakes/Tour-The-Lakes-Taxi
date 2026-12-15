@@ -41,7 +41,7 @@
     .auth-bar .admin-btn { min-height: 38px; padding: 8px 14px; }
     .admin-main { flex: 1 0 auto; width: 100%; }
     .admin-wrap { width: 100%; }
-    .admin-nav { position: sticky; top: 0; z-index: 50; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; width: 100%; min-height: var(--nav-height); padding: 8px max(clamp(12px,3vw,40px),calc((100% - 1224px)/2)); background: #242624; border-bottom: 1px solid var(--line); }
+    .admin-nav { position: sticky; top: 0; z-index: 50; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 6px; width: 100%; min-height: var(--nav-height); padding: 8px max(clamp(12px,3vw,40px),calc((100% - 1224px)/2)); background: #242624; border-bottom: 1px solid var(--line); }
     .admin-nav button { min-width: 0; min-height: 46px; padding: 8px 6px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 650; cursor: pointer; }
     .admin-nav button:hover { background: var(--surface-raised); }
     .admin-nav button.is-active { background: #3c342b; color: #ffd1a3; border-color: #835c39; }
@@ -184,6 +184,15 @@
     .contact-admin-actions a { text-decoration:none; }
     @media(max-width:600px) { .admin-nav button { padding:8px 2px; font-size:11px; } .contact-admin-row { grid-template-columns:minmax(0,1fr); gap:12px; } }
 
+    .ops-fieldset { padding:0; margin:0; border:0; min-width:0; }
+    .ops-toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+    .ops-toolbar > .field-group, .ops-toolbar > select { flex:1 1 220px; }
+    .ops-row,.ops-track { padding:18px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+    .ops-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:center; }
+    .ops-row h3,.ops-track h3 { margin:0 0 8px; font-size:18px; }
+    .ops-edit-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,2fr); gap:12px; }
+    #opsCatalogue { margin-top:18px; } #opsSaveDescription { margin:12px 0; }
+    @media(max-width:760px){.ops-row,.ops-edit-grid{grid-template-columns:minmax(0,1fr)} .ops-toolbar>*{min-width:0;}}
   </style>
 </head>
 
@@ -204,6 +213,7 @@
         <button type="button" data-admin-panel="schedulePanel">Schedule</button>
         <button type="button" data-admin-panel="driversPanel">Drivers</button>
         <button type="button" data-admin-panel="contactPanel">Contact</button>
+        <button type="button" data-admin-panel="driverOpsPanel">App</button>
       </nav>
 
       <section id="bookingsPanel" class="admin-panel is-active">
@@ -478,6 +488,37 @@
           <div class="contact-admin-group"><h2 class="admin-subtitle">Dealt with <span id="contactDoneCount">—</span></h2><p class="admin-msg">Automatically deleted on the first hourly check after seven days.</p><div id="contactDoneList"></div></div>
         </div></div>
       </section>
+      <section id="driverOpsPanel" class="admin-panel" aria-labelledby="opsTitle">
+        <div class="admin-section"><div class="admin-content">
+          <div class="eyebrow">Driver application</div>
+          <h1 id="opsTitle" class="admin-section-title">Driver operations</h1>
+          <p class="admin-lead">Assign individual departures and publish the commentary drivers can prepare for offline use. Existing tour dates and bookings are not changed here.</p>
+          <p id="opsStatus" class="admin-msg" role="status" aria-live="polite">Open App to load driver operations.</p>
+          <fieldset class="ops-fieldset" id="opsControls" disabled>
+            <h2 class="admin-subtitle">Departure assignments</h2>
+            <div class="ops-toolbar"><label class="field-group"><span class="field-label">Departure date</span><input id="opsDate" class="admin-field" type="date"></label><button id="opsRefresh" type="button" class="admin-btn quiet">Refresh</button></div>
+            <p class="admin-msg">Select a driver and save against each departure. Choose Unassigned to remove an assignment. Assignments are linked to the specific departure, not the entire day.</p>
+            <div id="opsDepartures"></div>
+            <h2 class="admin-subtitle">Tour commentary</h2>
+            <label class="field-group"><span class="field-label">Tour</span><select id="opsTour" class="admin-field"><option value="">Choose a tour</option></select></label>
+            <div id="opsCatalogue" hidden>
+              <p id="opsRevision" class="admin-msg"></p>
+              <label class="field-group"><span class="field-label">Driver tour description</span><textarea id="opsDescription" class="admin-field" maxlength="6000" rows="4"></textarea></label>
+              <button id="opsSaveDescription" class="admin-btn primary" type="button">Publish description</button>
+              <h3 class="admin-subtitle">Published recordings</h3>
+              <div id="opsClips"></div>
+              <h3 class="admin-subtitle">Add recording</h3>
+              <div class="ops-edit-grid">
+                <label class="field-group"><span class="field-label">Recording title</span><input id="opsNewTitle" class="admin-field" maxlength="150"></label>
+                <label class="field-group"><span class="field-label">Playback order</span><input id="opsNewOrder" class="admin-field" type="number" min="1" max="10000" step="1" value="10"></label>
+                <label class="field-group"><span class="field-label">MP3 file (maximum 8 MiB)</span><input id="opsNewFile" class="admin-field" type="file" accept=".mp3,audio/mpeg"></label>
+              </div>
+              <div class="admin-actions"><button id="opsAdd" class="admin-btn primary" type="button">Upload and publish</button></div>
+              <p class="admin-msg">Publishing updates the catalogue immediately. Drivers see changes on their next online check. Replacing a recording does not change unrelated audio files.</p>
+            </div>
+          </fieldset>
+        </div></div>
+      </section>
     </div>
   </main>
 
@@ -691,9 +732,48 @@
     })();
 
 
+    // Driver operations are intentionally separate from existing booking, payment and contact operations.
+    const driverOpsUI = (() => {
+      const call = httpsCallable(getFunctions(app, "europe-west2"), "ttlDriverOpsAdmin", {timeout: 120000});
+      const $ = id => document.getElementById(id), controls = $('opsControls'), status = $('opsStatus');
+      const depList = $('opsDepartures'), clipsList = $('opsClips'), tour = $('opsTour'), day = $('opsDate');
+      let uid=null, generation=0, busy=false, manifest=null, loaded=false;
+      const signed = () => uid && auth.currentUser?.uid===uid;
+      const active = () => $('driverOpsPanel').classList.contains('is-active');
+      const current = g => signed() && g===generation;
+      const node = (tag,text,cls) => { const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el; };
+      const button = (label,fn,cls='quiet') => {const el=node('button',label,'admin-btn '+cls);el.type='button';el.addEventListener('click',fn);return el;};
+      const field = (label,el) => {const wrapper=node('label',undefined,'field-group');wrapper.append(node('span',label,'field-label'),el);return wrapper;};
+      const msg = (s,bad=false) => {status.textContent=s;status.classList.toggle('bad',bad);};
+      function dateToday(){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const val=k=>parts.find(p=>p.type===k)?.value;return `${val('year')}-${val('month')}-${val('day')}`;}
+      async function api(data,g){if(!current(g))throw Error('Signed out');const result=await call(data);if(!current(g))throw Error('Signed out');return result.data;}
+      async function run(fn){if(!signed()||busy)return;const g=generation;busy=true;controls.disabled=true;msg('Working…');try{await fn(g);}catch(e){if(current(g))msg(`Operation could not be confirmed: ${e?.message||'Please refresh.'}`,true);}finally{if(current(g)){busy=false;controls.disabled=false;}}}
+      function renderDepartures(r,g){depList.replaceChildren();if(!r.departures.length)depList.append(node('p','No departures on this date.','admin-msg'));
+        for(const d of r.departures){const item=node('div',undefined,'ops-row'),desc=node('div'),actions=node('div',undefined,'ops-toolbar');desc.append(node('h3',`${d.time} · ${d.tourName}`),node('p',`${d.booked} booked seats · ${d.assignment?.email||'Unassigned'}`,'admin-msg'));const select=node('select',undefined,'admin-field');select.setAttribute('aria-label','Driver for '+d.tourName+' '+d.time);select.append(new Option('Unassigned',''));for(const p of r.drivers)select.append(new Option(`${p.name} · ${p.email}`,p.id));if(d.assignment&&!r.drivers.some(p=>p.id===d.assignment.driverId))select.append(new Option('Unavailable driver · '+d.assignment.email,d.assignment.driverId));select.value=d.assignment?.driverId||'';
+          actions.append(select,button('Save assignment',()=>run(async h=>{if(h!==g)return;await api({action:'assign',tourId:d.tourId,departureId:d.departureId,createdAt:d.createdAt,date:d.date,time:d.time,driverId:select.value||null,expectedVersion:d.assignmentVersion??null},h);await overview(h);msg('Assignment saved.');}),'primary'));item.append(desc,actions);depList.append(item);}
+      }
+      async function overview(g){depList.replaceChildren();const r=await api({action:'overview',date:day.value},g);const old=tour.value;tour.replaceChildren(new Option('Choose a tour',''));for(const t of r.tours)tour.append(new Option(t.name,t.id));if(r.tours.some(t=>t.id===old))tour.value=old;renderDepartures(r,g);loaded=true;}
+      function base64(file){if(!file||!file.size||file.size>8*1024*1024||!file.name.toLowerCase().endsWith('.mp3'))throw Error('Choose an MP3 file up to 8 MiB.');return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('File could not be read.'));reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(file);});}
+      function audioFields(c){const title=node('input',undefined,'admin-field');title.value=c.title;title.maxLength=150;const order=node('input',undefined,'admin-field');order.type='number';order.min=1;order.max=10000;order.step=1;order.value=c.order;const file=node('input',undefined,'admin-field');file.type='file';file.accept='.mp3,audio/mpeg';return {title,order,file};}
+      async function saveClip(g, id, title, order, file){const tourId=tour.value,expectedRevision=manifest?.revision??null;if(!title.trim()||!Number.isInteger(order)||order<1||order>10000)throw Error('Enter a title and an integer playback order from 1 to 10000.');const payload={action:'saveClip',tourId,clipId:id,title,order,expectedRevision};if(file)payload.audioBase64=await base64(file);manifest=await api(payload,g);renderCatalogue(g);msg('Recording published.');}
+      function renderCatalogue(g){$('opsCatalogue').hidden=!manifest;if(!manifest)return;$('opsRevision').textContent=manifest.revision?`${manifest.clips.length} published recording(s)`:'No commentary published for this tour.';$('opsDescription').value=manifest.description;clipsList.replaceChildren();
+        for(const c of manifest.clips){const row=node('div',undefined,'ops-track'),title=node('h3',`${c.order}. ${c.title}`),meta=node('p',`${(c.bytes/1048576).toFixed(2)} MiB · SHA-256 ${c.sha256.slice(0,12)}…`,'admin-msg'),f=audioFields(c),grid=node('div',undefined,'ops-edit-grid');grid.append(field('Title',f.title),field('Playback order',f.order),field('Optional replacement MP3',f.file));const actions=node('div',undefined,'admin-actions');actions.append(button('Save / replace',()=>run(async h=>{if(h===g)await saveClip(h,c.id,f.title.value,Number(f.order.value),f.file.files[0]);}),'primary'),button('Remove recording',()=>{if(!confirm(`Remove ${c.title} from the published catalogue?`))return;run(async h=>{if(h!==g)return;manifest=await api({action:'remove',tourId:tour.value,clipId:c.id,expectedRevision:manifest.revision},h);renderCatalogue(h);msg('Recording removed from catalogue.');});}));row.append(title,meta,grid,actions);clipsList.append(row);}
+        if(!manifest.clips.length)clipsList.append(node('p','No recordings yet.','admin-msg'));
+        $('opsNewOrder').value=Math.min(10000,Math.max(0,...manifest.clips.map(c=>c.order))+10);
+      }
+      async function catalogue(g){manifest=null;renderCatalogue(g);if(!tour.value)return;manifest=await api({action:'manifest',tourId:tour.value},g);renderCatalogue(g);}
+      function refresh(){run(async g=>{await overview(g);await catalogue(g);msg('Driver operations up to date.');});}
+      day.addEventListener('change',refresh);$('opsRefresh').addEventListener('click',refresh);tour.addEventListener('change',()=>run(async g=>{await catalogue(g);msg('Commentary loaded.');}));
+      $('opsSaveDescription').addEventListener('click',()=>run(async g=>{manifest=await api({action:'description',tourId:tour.value,description:$('opsDescription').value,expectedRevision:manifest?.revision??null},g);renderCatalogue(g);msg('Description published.');}));
+      $('opsAdd').addEventListener('click',()=>run(async g=>{const file=$('opsNewFile').files[0];if(!file)throw Error('Select an MP3 recording.');await saveClip(g,crypto.randomUUID(),$('opsNewTitle').value,Number($('opsNewOrder').value),file);$('opsNewTitle').value='';$('opsNewFile').value='';}));
+      document.querySelector('[data-admin-panel="driverOpsPanel"]').addEventListener('click',()=>{if(!loaded)refresh();});
+      return {setUser(user){generation++;uid=user?.uid||null;busy=false;loaded=false;manifest=null;depList.replaceChildren();clipsList.replaceChildren();tour.replaceChildren(new Option('Choose a tour',''));$('opsCatalogue').hidden=true;$('opsDescription').value='';$('opsNewFile').value='';$('opsNewTitle').value='';day.value=dateToday();controls.disabled=!uid;msg('Open App to load driver operations.');if(signed()&&active())refresh();}};
+    })();
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         contactUI.setUser(null);
+        driverOpsUI.setUser(null);
         btnLogin.hidden = false;
         btnLogout.hidden = true;
         if (adminMain) adminMain.style.display = "none";
@@ -705,6 +785,7 @@
 
       if (!ALLOWED_EMAILS.has(email)) {
         contactUI.setUser(null);
+        driverOpsUI.setUser(null);
         msg.textContent = `Not authorised: ${user.email || "(no email)"}`;
         if (adminMain) adminMain.style.display = "none";
         btnLogin.hidden = false;
@@ -714,6 +795,7 @@
       }
 
       contactUI.setUser(user);
+      driverOpsUI.setUser(user);
       msg.textContent = `Signed in as ${user.email}`;
       btnLogin.hidden = true;
       btnLogout.hidden = false;
