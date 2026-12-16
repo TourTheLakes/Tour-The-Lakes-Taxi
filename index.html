@@ -2070,14 +2070,22 @@ img { width: 100%; display: block; }
 }
 @media screen and (max-width:600px) { .home-company-story { width:calc(100% - 32px); } }
 
-/* Homepage flexibility notice and section boundaries. */
-.home-tours-from-grid--seasonal + .home-signature-gap { height:32px; }
-.home-company-story { border-top:2px solid #2b2b2b; border-bottom:2px solid #2b2b2b; }
+/* Homepage flexibility notice and section boundaries: match SEASON 2027. */
+.home-tours-from-grid--seasonal + .home-signature-gap { height:35px; }
+.home-company-story {
+  width:min(1180px, calc(100% - 56px));
+  padding:35px 0;
+  border-top:2px solid #2b2b2b;
+  border-bottom:2px solid #2b2b2b;
+}
+.home-company-intro + .site-footer { margin-top:35px; }
 .home-company-story .company-copy .home-flexible-tours { margin-top:24px; text-align:left; }
 .home-flexible-tours strong { color:#2b2b2b; font-weight:700; }
 @media screen and (max-width:1023px) {
-  .home-tours-from-grid--seasonal + .home-signature-gap { height:24px; }
   .home-company-story .company-copy .home-flexible-tours { margin-top:20px; }
+}
+@media screen and (max-width:600px) {
+  .home-company-story { width:calc(100% - 32px); }
 }
 
 </style>
