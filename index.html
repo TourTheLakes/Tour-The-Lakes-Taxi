@@ -2070,6 +2070,16 @@ img { width: 100%; display: block; }
 }
 @media screen and (max-width:600px) { .home-company-story { width:calc(100% - 32px); } }
 
+/* Homepage flexibility notice and section boundaries. */
+.home-tours-from-grid--seasonal + .home-signature-gap { height:32px; }
+.home-company-story { border-top:2px solid #2b2b2b; border-bottom:2px solid #2b2b2b; }
+.home-company-story .company-copy .home-flexible-tours { margin-top:24px; text-align:left; }
+.home-flexible-tours strong { color:#2b2b2b; font-weight:700; }
+@media screen and (max-width:1023px) {
+  .home-tours-from-grid--seasonal + .home-signature-gap { height:24px; }
+  .home-company-story .company-copy .home-flexible-tours { margin-top:20px; }
+}
+
 </style>
 </head>
 <body>
@@ -2136,6 +2146,7 @@ img { width: 100%; display: block; }
   <div class="company-copy">
     <h1 id="home-company-heading">Lake District sightseeing tours from Windermere</h1>
     <p>A family run company with its roots deep in the Lake District, Tour The Lakes was established in 2023 to offer a more personal way to explore the places we call home. Join us for small group sightseeing tours with onboard commentary and time to explore at your own pace. Choose from a four hour Six Lakes Splendour tour, an eight hour Central Lakes Villages tour or a five hour Beatrix Potter tour. All three tours offer pickups at Windermere Railway Station and Bowness Pier. Check live availability and book directly for the 2027 season.</p>
+    <p class="home-flexible-tours"><strong>Can’t find the tour or date you’re looking for?</strong> Please get in touch. We’re happy to discuss alternative dates and tours and will do our best to accommodate your plans, subject to availability.</p>
   </div>
 
   <section class="home-contact" id="contact" aria-labelledby="contact-heading">
