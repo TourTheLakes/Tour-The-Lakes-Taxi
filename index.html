@@ -2088,6 +2088,30 @@ img { width: 100%; display: block; }
   .home-company-story { width:calc(100% - 32px); }
 }
 
+
+/* Upcoming departures: reuse the homepage story width, spacing and contact controls. */
+.home-departures { width:min(1180px,calc(100% - 56px)); margin:0 auto; padding:35px 0; border-bottom:2px solid #2b2b2b; color:#2b2b2b; }
+.home-departures h2 { margin:0 0 15px; font:700 clamp(23px,2.2vw,30px)/1.2 system-ui,sans-serif; letter-spacing:-.5px; }
+.home-departures-row { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,3fr); align-items:center; gap:24px; padding:17px 0; }
+.home-departures-row + .home-departures-row { border-top:1px solid #b9aa97; }
+.home-departures-name { margin:0 0 4px; font:650 17px/1.4 system-ui,sans-serif; }
+.home-departures-date { margin:0; font:500 16px/1.45 system-ui,sans-serif; }
+.home-departures-meta { display:flex; flex-wrap:wrap; gap:4px 10px; margin:5px 0 0; font:500 13px/1.5 system-ui,sans-serif; color:#595149; }
+.home-departures-status { color:#2b2b2b; font-weight:650; }
+.home-departures-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px 12px; align-items:center; }
+.home-departures-quantity { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px; font:600 13px/1.4 system-ui,sans-serif; }
+.home-departures-quantity select { min-width:65px; min-height:36px; padding:4px 0; color:#2b2b2b; background:transparent; border:0; border-radius:0; border-bottom:1px solid #948677; font:500 16px/1.45 system-ui,sans-serif; }
+.home-departures-view { min-height:44px; display:flex; align-items:center; justify-content:center; color:#2b2b2b; font:650 14px/1.4 system-ui,sans-serif; text-decoration:underline; text-underline-offset:3px; }
+.home-departures-book { min-height:44px; padding:9px 12px; border:0; border-radius:0; background:#2b2b2b; color:#f3ead8; font:650 14px/1.4 system-ui,sans-serif; cursor:pointer; }
+.home-departures-book:disabled { opacity:.55; cursor:default; }
+.home-departures :is(a,button,select):focus-visible { outline:2px solid #99501e; outline-offset:3px; }
+.home-departures-message { margin:0; font:500 14px/1.5 system-ui,sans-serif; color:#595149; }
+.home-departures-message:empty { display:none; }
+.home-departures-error { color:#8b3025; }
+.home-company-intro + .home-departures + .site-footer { margin-top:35px; }
+@media screen and (max-width:1023px) { .home-departures { width:calc(100% - 40px); } }
+@media screen and (max-width:600px) { .home-departures { width:calc(100% - 32px); } .home-departures-row { grid-template-columns:minmax(0,1fr); gap:12px; } .home-departures-actions { max-width:360px; } }
+
 </style>
 </head>
 <body>
@@ -2179,6 +2203,14 @@ img { width: 100%; display: block; }
     <noscript><p class="contact-note">Please enable JavaScript or email <a href="mailto:info@tourthelakes.com">info@tourthelakes.com</a>.</p></noscript>
   </section>
   </div>
+</section>
+
+<section class="home-departures" aria-labelledby="home-departures-heading">
+  <h2 id="home-departures-heading">Upcoming Departures</h2>
+  <p id="home-departures-message" class="home-departures-message" role="status">Loading live departures…</p>
+  <div id="home-departures-list"></div>
+  <p id="home-departures-error" class="home-departures-message home-departures-error" role="status"></p>
+  <noscript><p class="home-departures-message">Enable JavaScript to see live departures.</p></noscript>
 </section>
 
 <footer class="site-footer">
@@ -2347,6 +2379,109 @@ img { width: 100%; display: block; }
     }
   });
   selectMethod(); send.disabled = false;
+})();
+</script>
+
+<script type="module">
+(async()=>{
+  const list=document.getElementById("home-departures-list");
+  const message=document.getElementById("home-departures-message");
+  const error=document.getElementById("home-departures-error");
+  try {
+    const [{ref,onValue},{db,reservation,heldSeats,tours}]=await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.12.4/firebase-database.js"),
+      import("./booking-session.js")
+    ]);
+    const ids=["-P3ApAXZ9b6eS_ru-CSS","-P3ArHAFv5y0stLzjk68","-P3VBD4yGToF2opZvXbw"];
+    const states=new Map(ids.map(id=>[id,{loaded:false,failed:false,rows:{}}]));
+    const quantities=new Map();
+    const rowsByKey=new Map();
+    let connected=false,offset=0,offsetReady=false,busy=false,lastSignature="";
+    const now=()=>Date.now()+offset;
+    // Same UK booking cutoff as all three existing tour calendars.
+    function earliestDate(){
+      const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date(now())).filter(p=>p.type!=="literal").map(p=>[p.type,p.value]));
+      const day=new Date(Date.UTC(+parts.year,+parts.month-1,+parts.day));
+      day.setUTCDate(day.getUTCDate()+(+parts.hour>=17?2:1));
+      return day.toISOString().slice(0,10);
+    }
+    function departures(tourId){
+      const minimum=earliestDate(), result=[];
+      for(const [id,d] of Object.entries(states.get(tourId).rows)){
+        if(!d||typeof d!=="object")continue;
+        const date=d.date||id;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<minimum||date==="2099-12-31")continue;
+        if(id!==date&&!new RegExp('^'+date+'_[a-f0-9]{32}$').test(id))continue;
+        const parsed=new Date(date+"T12:00:00Z");
+        if(!Number.isFinite(+parsed)||parsed.toISOString().slice(0,10)!==date)continue;
+        const capacity=Number(d.capacity),booked=Number(d.booked??0),price=d.price==null?NaN:Number(d.price);
+        if(!Number.isInteger(capacity)||capacity<=0||!Number.isInteger(booked)||booked<0)continue;
+        const remaining=Math.max(0,capacity-booked-heldSeats(d.holds,now()));
+        const configured=Number.isFinite(price)&&price>=0&&typeof d.time==="string"&&d.time.length>0&&Object.values(d.pickups||{}).some(p=>p?.id&&p.label&&p.time);
+        const open=d.sold!==true&&configured&&remaining>0;
+        const status=booked>=capacity?"Fully booked":d.sold===true||!configured?"Unavailable":booked>0?"Will run":remaining===0?"Temporarily unavailable":"Available";
+        result.push({tourId,id,date,time:String(d.time||""),price:Number.isFinite(price)?price:null,remaining:d.sold===true||!configured?0:remaining,status,open});
+      }
+      result.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+      // Two distinct dates per tour; when a date has several departures, prefer the first bookable one.
+      const dates=new Map();
+      for(const row of result){const previous=dates.get(row.date);if(!previous||(!previous.open&&row.open))dates.set(row.date,row);}
+      return [...dates.values()].slice(0,2);
+    }
+    function element(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
+    function keyFor(row){return row.tourId+":"+row.id;}
+    function render(force=false){
+      const allLoaded=ids.every(id=>states.get(id).loaded||states.get(id).failed);
+      const ready=connected&&offsetReady&&allLoaded;
+      const data=ready?ids.flatMap(id=>states.get(id).failed?[]:departures(id)):[];
+      const signature=JSON.stringify([ready,busy,data,ids.map(id=>states.get(id).failed)]);
+      if(!force&&signature===lastSignature)return;
+      lastSignature=signature;
+      const focus=document.activeElement?.dataset?.departureControl;
+      rowsByKey.clear(); list.replaceChildren();
+      if(!ready){message.textContent=allLoaded&&!connected?"Live departures are reconnecting…":"Loading live departures…";return;}
+      const failed=ids.some(id=>states.get(id).failed);
+      message.textContent=failed?"Some live departures could not be loaded. Please view the tour pages for availability.":data.length?"":"No upcoming departures are currently listed.";
+      for(const row of data){
+        const key=keyFor(row),tour=tours[row.tourId];rowsByKey.set(key,row);
+        const item=element("article","home-departures-row"),details=element("div"),actions=element("div","home-departures-actions");
+        details.append(element("h3","home-departures-name",tour.name));
+        const date=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(row.date+"T12:00:00Z"));
+        details.append(element("p","home-departures-date",date+(row.time?" · "+row.time:"")));
+        const meta=element("p","home-departures-meta");meta.append(element("span","home-departures-status",row.status),element("span","",row.remaining+" place"+(row.remaining===1?"":"s")+" remaining"));details.append(meta);
+        if(row.open){
+          const label=element("label","home-departures-quantity","Guests");
+          const select=element("select");select.setAttribute("aria-label","Guests for "+tour.name+" on "+date);select.dataset.departureControl=key+":quantity";
+          for(let n=1;n<=Math.min(12,row.remaining);n++)select.add(new Option(String(n),String(n)));
+          select.value=String(Math.min(quantities.get(key)||1,Math.min(12,row.remaining)));quantities.set(key,Number(select.value));select.disabled=busy;
+          select.addEventListener("change",()=>quantities.set(key,Number(select.value)));label.append(select);actions.append(label);
+        }
+        const view=element("a","home-departures-view","View Tour");view.href=tour.page;view.setAttribute("aria-label","View "+tour.name);view.dataset.departureControl=key+":view";
+        const book=element("button","home-departures-book","Book Tour");book.type="button";book.disabled=busy||!row.open;book.dataset.departureControl=key+":book";book.setAttribute("aria-label","Book "+tour.name+" on "+date);book.addEventListener("click",()=>bookDeparture(key));
+        actions.append(view,book);item.append(details,actions);list.append(item);
+      }
+      if(focus)for(const control of list.querySelectorAll("[data-departure-control]"))if(control.dataset.departureControl===focus&&!control.disabled){control.focus({preventScroll:true});break;}
+    }
+    async function bookDeparture(key){
+      if(busy||!connected||!offsetReady)return;
+      // Recalculate from the latest snapshot, including expired and active holds.
+      const original=rowsByKey.get(key);
+      const row=original&&departures(original.tourId).find(d=>keyFor(d)===key);
+      const quantity=quantities.get(key)||1;
+      if(!row?.open||quantity>row.remaining||!Number.isInteger(quantity)||quantity<1){error.textContent="Availability has changed. Please choose your departure again.";render(true);return;}
+      busy=true;error.textContent="Reserving places…";render(true);
+      try{
+        const sessionId=crypto.randomUUID();
+        await reservation({action:"create",tourId:row.tourId,date:row.date,departureId:row.id,sessionId,quantity,expectedPrice:Math.round(row.price*100),expectedTime:row.time});
+        location.assign("booking.html?"+new URLSearchParams({tourId:row.tourId,date:row.date,departureId:row.id,sessionId}));
+      }catch(e){error.textContent=e?.message||"Unable to reserve places. Please try again.";busy=false;render(true);}
+    }
+    onValue(ref(db,".info/serverTimeOffset"),snap=>{offset=Number(snap.val())||0;offsetReady=true;render();},()=>{message.textContent="Live departures could not be loaded.";});
+    onValue(ref(db,".info/connected"),snap=>{connected=snap.val()===true;render();});
+    for(const id of ids)onValue(ref(db,`tours/${id}/departures`),snap=>{const state=states.get(id);state.loaded=true;state.failed=false;state.rows=snap.val()||{};render();},()=>{const state=states.get(id);state.loaded=false;state.failed=true;state.rows={};render();});
+    setInterval(()=>{if(connected)render();},1000);
+    window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+  }catch(e){message.textContent="Live departures could not be loaded. Please view the tour pages for availability.";}
 })();
 </script>
 
