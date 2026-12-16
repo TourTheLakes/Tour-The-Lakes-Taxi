@@ -2089,28 +2089,48 @@ img { width: 100%; display: block; }
 }
 
 
-/* Upcoming departures: reuse the homepage story width, spacing and contact controls. */
+/* Upcoming departures: compact editorial board, using the existing homepage palette. */
 .home-departures { width:min(1180px,calc(100% - 56px)); margin:0 auto; padding:35px 0; border-bottom:2px solid #2b2b2b; color:#2b2b2b; }
-.home-departures h2 { margin:0 0 15px; font:700 clamp(23px,2.2vw,30px)/1.2 system-ui,sans-serif; letter-spacing:-.5px; }
-.home-departures-row { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,3fr); align-items:center; gap:24px; padding:17px 0; }
+.home-departures h2 { margin:0 0 24px; font:500 clamp(23px,2.4vw,36px)/1.15 system-ui,sans-serif; letter-spacing:2px; text-transform:uppercase; text-align:center; }
+#home-departures-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.home-departures-group { min-width:0; padding:0 24px; }
+.home-departures-group:first-child { padding-left:0; }
+.home-departures-group:last-child { padding-right:0; }
+.home-departures-group + .home-departures-group { border-left:1px solid #b9aa97; }
+.home-departures-name { margin:0; padding:0 0 10px; border-bottom:2px solid #b86b2a; font:700 clamp(17px,1.6vw,22px)/1.25 system-ui,sans-serif; letter-spacing:-.45px; }
+.home-departures-row { padding:14px 0 15px; }
 .home-departures-row + .home-departures-row { border-top:1px solid #b9aa97; }
-.home-departures-name { margin:0 0 4px; font:650 17px/1.4 system-ui,sans-serif; }
-.home-departures-date { margin:0; font:500 16px/1.45 system-ui,sans-serif; }
-.home-departures-meta { display:flex; flex-wrap:wrap; gap:4px 10px; margin:5px 0 0; font:500 13px/1.5 system-ui,sans-serif; color:#595149; }
-.home-departures-status { color:#2b2b2b; font-weight:650; }
-.home-departures-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px 12px; align-items:center; }
-.home-departures-quantity { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px; font:600 13px/1.4 system-ui,sans-serif; }
-.home-departures-quantity select { min-width:65px; min-height:36px; padding:4px 0; color:#2b2b2b; background:transparent; border:0; border-radius:0; border-bottom:1px solid #948677; font:500 16px/1.45 system-ui,sans-serif; }
-.home-departures-view { min-height:44px; display:flex; align-items:center; justify-content:center; color:#2b2b2b; font:650 14px/1.4 system-ui,sans-serif; text-decoration:underline; text-underline-offset:3px; }
-.home-departures-book { min-height:44px; padding:9px 12px; border:0; border-radius:0; background:#2b2b2b; color:#f3ead8; font:650 14px/1.4 system-ui,sans-serif; cursor:pointer; }
-.home-departures-book:disabled { opacity:.55; cursor:default; }
-.home-departures :is(a,button,select):focus-visible { outline:2px solid #99501e; outline-offset:3px; }
+.home-departures-date { display:flex; align-items:center; gap:11px; margin:0 0 9px; }
+.home-departures-day { font:750 44px/.95 system-ui,sans-serif; letter-spacing:-2px; font-variant-numeric:tabular-nums; }
+.home-departures-date-text { display:flex; flex-direction:column; gap:2px; font:650 14px/1.25 system-ui,sans-serif; }
+.home-departures-time { font:500 12px/1.3 system-ui,sans-serif; color:#595149; }
+.home-departures-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; min-height:44px; }
+.home-departures-availability { display:grid; gap:3px; font:500 12px/1.25 system-ui,sans-serif; color:#595149; }
+.home-departures-status { display:flex; align-items:center; gap:6px; font:750 12px/1.2 system-ui,sans-serif; letter-spacing:.65px; text-transform:uppercase; color:#7e3e15; }
+.home-departures-status::before { content:""; width:7px; height:7px; flex:0 0 7px; background:currentColor; border-radius:50%; }
+.home-departures-status[data-status="Will run"] { color:#245a37; }
+.home-departures-status[data-status="Fully booked"], .home-departures-status[data-status="Unavailable"], .home-departures-status[data-status="Temporarily unavailable"] { color:#595149; }
+.home-departures-quantity { display:flex; align-items:center; flex-shrink:0; gap:2px; }
+.home-departures-quantity-label { font:600 11px/1.2 system-ui,sans-serif; color:#595149; margin-right:3px; }
+.home-departures-step { display:grid; place-items:center; min-width:36px; min-height:44px; padding:0; border:0; border-radius:0; background:transparent; color:#2b2b2b; font:500 23px/1 system-ui,sans-serif; cursor:pointer; }
+.home-departures-step:not(:disabled):hover { background:#2b2b2b; color:#f3ead8; }
+.home-departures-step:disabled { opacity:.35; cursor:default; }
+.home-departures-count { min-width:20px; text-align:center; font:700 17px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.home-departures-actions { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.home-departures-view, .home-departures-book { display:flex; align-items:center; justify-content:center; box-sizing:border-box; min-height:44px; padding:8px 10px; border:1px solid #2b2b2b; border-radius:0; font:650 13px/1.3 system-ui,sans-serif; text-decoration:none; cursor:pointer; }
+.home-departures-view { background:transparent; color:#2b2b2b; }
+.home-departures-book { background:#2b2b2b; color:#f3ead8; }
+.home-departures-view:hover { background:#2b2b2b; color:#f3ead8; }
+.home-departures-book:not(:disabled):hover { background:#7e3e15; border-color:#7e3e15; }
+.home-departures-book:disabled { opacity:.45; cursor:default; }
+.home-departures :is(a,button):focus-visible { outline:2px solid #99501e; outline-offset:3px; }
 .home-departures-message { margin:0; font:500 14px/1.5 system-ui,sans-serif; color:#595149; }
 .home-departures-message:empty { display:none; }
-.home-departures-error { color:#8b3025; }
+.home-departures-error { color:#8b3025; margin-top:10px; }
 .home-company-intro + .home-departures + .site-footer { margin-top:35px; }
-@media screen and (max-width:1023px) { .home-departures { width:calc(100% - 40px); } }
-@media screen and (max-width:600px) { .home-departures { width:calc(100% - 32px); } .home-departures-row { grid-template-columns:minmax(0,1fr); gap:12px; } .home-departures-actions { max-width:360px; } }
+@media screen and (max-width:1023px) { .home-departures { width:calc(100% - 40px); } .home-departures-group { padding:0 12px; } .home-departures-quantity-label { display:none; } }
+@media screen and (max-width:800px) { #home-departures-list { grid-template-columns:1fr; gap:24px; } .home-departures-group { padding:0 !important; border-left:0 !important; } .home-departures-quantity-label { display:inline; } .home-departures-group-rows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; } .home-departures-row + .home-departures-row { border-top:0; } }
+@media screen and (max-width:600px) { .home-departures { width:calc(100% - 32px); } .home-departures h2 { font-size:clamp(20px,5.1vw,27px); } .home-departures-group-rows { grid-template-columns:1fr; gap:0; } .home-departures-row + .home-departures-row { border-top:1px solid #b9aa97; } .home-departures-step { min-width:44px; } }
 
 </style>
 </head>
@@ -2442,23 +2462,41 @@ img { width: 100%; display: block; }
       if(!ready){message.textContent=allLoaded&&!connected?"Live departures are reconnecting…":"Loading live departures…";return;}
       const failed=ids.some(id=>states.get(id).failed);
       message.textContent=failed?"Some live departures could not be loaded. Please view the tour pages for availability.":data.length?"":"No upcoming departures are currently listed.";
-      for(const row of data){
-        const key=keyFor(row),tour=tours[row.tourId];rowsByKey.set(key,row);
-        const item=element("article","home-departures-row"),details=element("div"),actions=element("div","home-departures-actions");
-        details.append(element("h3","home-departures-name",tour.name));
-        const date=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(row.date+"T12:00:00Z"));
-        details.append(element("p","home-departures-date",date+(row.time?" · "+row.time:"")));
-        const meta=element("p","home-departures-meta");meta.append(element("span","home-departures-status",row.status),element("span","",row.remaining+" place"+(row.remaining===1?"":"s")+" remaining"));details.append(meta);
-        if(row.open){
-          const label=element("label","home-departures-quantity","Guests");
-          const select=element("select");select.setAttribute("aria-label","Guests for "+tour.name+" on "+date);select.dataset.departureControl=key+":quantity";
-          for(let n=1;n<=Math.min(12,row.remaining);n++)select.add(new Option(String(n),String(n)));
-          select.value=String(Math.min(quantities.get(key)||1,Math.min(12,row.remaining)));quantities.set(key,Number(select.value));select.disabled=busy;
-          select.addEventListener("change",()=>quantities.set(key,Number(select.value)));label.append(select);actions.append(label);
+      for(const tourId of ids){
+        const groupRows=data.filter(row=>row.tourId===tourId);
+        if(!groupRows.length)continue;
+        const tour=tours[tourId],group=element("section","home-departures-group"),groupList=element("div","home-departures-group-rows");
+        group.append(element("h3","home-departures-name",tour.name),groupList);list.append(group);
+        for(const row of groupRows){
+          const key=keyFor(row);rowsByKey.set(key,row);
+          const item=element("article","home-departures-row"),actions=element("div","home-departures-actions");
+          const dateValue=new Date(row.date+"T12:00:00Z");
+          const date=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(dateValue);
+          const dateLine=element("time","home-departures-date");dateLine.dateTime=row.date;dateLine.setAttribute("aria-label",date+(row.time?" at "+row.time:""));
+          const day=element("span","home-departures-day",String(dateValue.getUTCDate()).padStart(2,"0"));
+          const dateText=element("span","home-departures-date-text");
+          dateText.append(element("span","",new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"short"}).format(dateValue)+" · "+new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",month:"short",year:"numeric"}).format(dateValue)),element("span","home-departures-time",row.time));
+          // The day is visually prominent; the complete date remains available to assistive technology.
+          day.setAttribute("aria-hidden","true");dateText.setAttribute("aria-hidden","true");dateLine.append(day,dateText);item.append(dateLine);
+          const meta=element("div","home-departures-meta"),availability=element("div","home-departures-availability");
+          const status=element("span","home-departures-status",row.status);status.dataset.status=row.status;
+          availability.append(status,element("span","",row.remaining+" place"+(row.remaining===1?"":"s")+" remaining"));meta.append(availability);
+          if(row.open){
+            const quantity=element("div","home-departures-quantity");quantity.setAttribute("role","group");quantity.setAttribute("aria-label","Guests for "+tour.name+" on "+date);
+            const max=Math.min(12,row.remaining);let count=Math.min(quantities.get(key)||1,max);quantities.set(key,count);
+            const minus=element("button","home-departures-step","−"),plus=element("button","home-departures-step","+");
+            const value=element("output","home-departures-count",String(count));value.setAttribute("aria-live","polite");value.setAttribute("aria-label","Guest quantity");
+            for(const [button,direction,label] of [[minus,-1,"Remove a guest"],[plus,1,"Add a guest"]]){
+              button.type="button";button.setAttribute("aria-label",label+" for "+tour.name+" on "+date);button.dataset.departureControl=key+(direction===1?":plus":":minus");
+              button.addEventListener("click",()=>{if(busy)return;count=Math.max(1,Math.min(max,count+direction));quantities.set(key,count);update();});
+            }
+            function update(){value.textContent=String(count);minus.disabled=busy||count<=1;plus.disabled=busy||count>=max;}
+            update();quantity.append(element("span","home-departures-quantity-label","Guests"),minus,value,plus);meta.append(quantity);
+          }
+          const view=element("a","home-departures-view","View Tour");view.href=tour.page;view.setAttribute("aria-label","View "+tour.name);view.dataset.departureControl=key+":view";
+          const book=element("button","home-departures-book","Book Tour");book.type="button";book.disabled=busy||!row.open;book.dataset.departureControl=key+":book";book.setAttribute("aria-label","Book "+tour.name+" on "+date);book.addEventListener("click",()=>bookDeparture(key));
+          actions.append(view,book);item.append(meta,actions);groupList.append(item);
         }
-        const view=element("a","home-departures-view","View Tour");view.href=tour.page;view.setAttribute("aria-label","View "+tour.name);view.dataset.departureControl=key+":view";
-        const book=element("button","home-departures-book","Book Tour");book.type="button";book.disabled=busy||!row.open;book.dataset.departureControl=key+":book";book.setAttribute("aria-label","Book "+tour.name+" on "+date);book.addEventListener("click",()=>bookDeparture(key));
-        actions.append(view,book);item.append(details,actions);list.append(item);
       }
       if(focus)for(const control of list.querySelectorAll("[data-departure-control]"))if(control.dataset.departureControl===focus&&!control.disabled){control.focus({preventScroll:true});break;}
     }
